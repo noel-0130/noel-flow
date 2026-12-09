@@ -9,9 +9,9 @@ DevFlow is a Jira-inspired project management and issue tracking platform for so
 - Maintain strong documentation, testing, and security habits.
 
 ## Current Project Status
-**Phase 0 — Repository foundation (in progress/complete for docs setup).**
-- Implemented: root agent instructions (`AGENTS.md`), modular OpenCode skills, initial development docs.
-- Not implemented: frontend/backend applications, database schema, auth, issues, boards, realtime features, jobs, tests, CI/CD, Docker runtime.
+**Phase 2 — Application initialization (minimal baseline).**
+- Implemented: root agent instructions (`AGENTS.md`), modular OpenCode skills, dev docs, monorepo baseline (pnpm/turbo/shared configs), minimal Next.js web app, minimal NestJS API app, basic `/health` connectivity check.
+- Not implemented: product features (workspaces/projects/issues/boards/collaboration/auth), database schema/Prisma integration, realtime gateways, background jobs, automated tests/CI, Docker runtime.
 
 > All product features below are **planned** unless explicitly marked implemented.
 
@@ -47,8 +47,19 @@ DevFlow is a Jira-inspired project management and issue tracking platform for so
 .
 ├── AGENTS.md
 ├── README.md
+├── .nvmrc
+├── package.json
+├── pnpm-workspace.yaml
+├── turbo.json
+├── pnpm-lock.yaml
 ├── .opencode/
-│   └── skills/                  # Modular OpenCode skills (planning/backend/frontend/db/api/realtime/jobs/testing/debugging/security/review/docs)
+│   └── skills/                  # Modular OpenCode skills
+├── apps/
+│   ├── web/                     # Next.js (minimal scaffold + health display)
+│   └── api/                     # NestJS (minimal scaffold + /health)
+├── packages/
+│   ├── eslint-config/
+│   └── typescript-config/
 ├── docs/
 │   └── development/
 │       ├── STATUS.md
@@ -57,7 +68,7 @@ DevFlow is a Jira-inspired project management and issue tracking platform for so
 └── LICENSE
 ```
 
-Planned (not created yet): `apps/web`, `apps/api`, `packages/*`, `docs/{architecture,database,api,decisions}`, `tests/e2e`, `infrastructure/{docker,deployment}`.
+Planned (not created yet): `packages/contracts`, `packages/api-client`, `docs/{architecture,database,api,decisions}`, `tests/e2e`, `infrastructure/{docker,deployment}`.
 
 ## Development Roadmap
 1. **Phase 1 — Monorepo foundation:** pnpm workspace, Turborepo, conventions, shared configs.

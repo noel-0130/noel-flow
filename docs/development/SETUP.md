@@ -23,16 +23,18 @@ This document describes the **planned** local development setup. The DevFlow app
    - [x] Added shared config packages (`packages/typescript-config`, `packages/eslint-config`).
    - [x] Installed dependencies with pnpm (`pnpm install`, using `pnpm@9.15.9`).
    - [x] Verified: `pnpm -v` -> `9.15.9`; `pnpm exec turbo --version` -> `2.11.14`.
-2. **Phase 2 — App initialization**
-   - Initialize Next.js in `apps/web` and NestJS in `apps/api`.
-   - Configure TypeScript and basic frontend-backend communication.
+2. **Phase 2 — App initialization (minimal complete)**
+   - [x] Initialized Next.js in `apps/web` and NestJS in `apps/api`.
+   - [x] Configured TypeScript workspace extends.
+   - [x] Added basic frontend-backend communication (`GET /health` + web status fetch).
+   - [ ] Confirm default web build command (`--webpack` verified in this environment).
 3. **Phase 3 — Database foundation**
    - Provision local PostgreSQL.
    - Configure Prisma schema/migrations in backend.
 4. **Phase 7+ — Realtime/background services**
    - Provision local Redis for BullMQ/Socket.IO scaling needs.
 
-> Only the checked Phase 1 config-file items were completed. No install/build/dev commands were executed or verified in this phase.
+> Phase 2 is minimal foundation only (no product features).
 
 ## Required Services (by phase)
 | Service | Needed from | Purpose |
@@ -58,12 +60,14 @@ Do not commit secrets. Use local `.env` files (gitignored) and provide `.env.exa
 - `NEXT_PUBLIC_WS_URL` — Socket.IO endpoint (if separate)
 - `SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_DSN` — only when Sentry enabled
 
-## Future Frontend/Backend Setup Steps (when initialized)
-- Backend: `pnpm --filter api dev` (or equivalent) after env + DB are ready.
-- Frontend: `pnpm --filter web dev` after API URL env is configured.
+## Frontend/Backend Setup (current)
+- Backend env: copy `apps/api/.env.example` to `apps/api/.env` (set `PORT`, `CORS_ORIGIN`).
+- Frontend env: copy `apps/web/.env.example` to `apps/web/.env.local` (set `NEXT_PUBLIC_API_URL`).
+- Backend dev: `pnpm --filter @devflow/api dev` (default `http://localhost:3001`, health: `/health`).
+- Frontend dev: `pnpm --filter @devflow/web dev` (default `http://localhost:3000`).
 - Prisma: generate/migrate commands will be documented once schema exists; destructive migration commands require explicit approval.
 
 ## Verification Note
-- Verified: Node `v22.23.4`, npm `10.9.1`, pnpm `9.15.9` (`corepack` unavailable in env; pnpm installed via npm global).
-- Executed/verified: `pnpm install` (lockfile generated), `pnpm exec turbo --version` -> `2.11.14`.
-- Not run: `build`/`dev`/`lint`/`test`/`typecheck` (no app packages/scripts beyond foundation yet).
+- Verified: Node `v22.23.4`, npm `10.9.1`, pnpm `9.15.9`.
+- Executed/verified: `pnpm install`; `pnpm --filter @devflow/api typecheck`; `pnpm --filter @devflow/api build`; `pnpm --filter @devflow/web typecheck`; `pnpm --filter @devflow/web exec next build --webpack`.
+- Not passing/partial: `pnpm --filter @devflow/web build` (Turbopack default) failed in this env with symlink OS error; API lint config not wired yet.

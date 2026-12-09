@@ -2,12 +2,12 @@
 
 ## Project
 - **Name:** DevFlow
-- **Phase:** Phase 1 — Monorepo Foundation (baseline configured)
+- **Phase:** Phase 2 — Application Initialization (minimal baseline)
 - **Last updated:** 2026-12-09
 
 ## Current Implementation Status
-- **Implemented:** Repository instruction/docs foundation; monorepo foundation config files (`package.json`, `pnpm-workspace.yaml`, `turbo.json`, `.nvmrc`, shared TS/ESLint config packages); pnpm install completed and lockfile generated.
-- **Not implemented:** Next.js/NestJS apps, database schema, auth, features, realtime/jobs, tests/CI, Docker runtime.
+- **Implemented:** Repo/docs foundation; monorepo baseline (pnpm/turbo/shared configs); minimal `apps/web` (Next.js + TS + Tailwind) and `apps/api` (NestJS + TS) initialized; basic health-check communication (`GET /api health` via `/health`, web page fetches API status).
+- **Not implemented:** Product features (auth/workspaces/projects/issues/boards/collaboration), database/Prisma, realtime gateways, background jobs, automated tests/CI, Docker runtime.
 
 ## Completed Tasks
 - [x] Inspect existing repository state and preserve existing files.
@@ -18,10 +18,12 @@
 - [x] Create Phase 1 monorepo foundation config files and shared config package skeletons.
 - [x] Install dependencies with pnpm (`pnpm@9.15.9`) and generate `pnpm-lock.yaml`.
 - [x] Verify tooling: `pnpm -v` (9.15.9), `pnpm exec turbo --version` (2.11.14).
+- [x] Initialize minimal `apps/web` (Next.js App Router, TS, Tailwind) and `apps/api` (NestJS, TS).
+- [x] Add basic API health endpoint (`GET /health`) and web health-status fetch/display.
+- [x] Verify: `pnpm --filter @devflow/api typecheck/build` pass; `pnpm --filter @devflow/web typecheck` pass; `pnpm --filter @devflow/web build` fails on Turbopack symlink OS error, passes with `--webpack`.
 
 ## Pending Tasks (planned roadmap)
-- [ ] Phase 2: Initialize Next.js frontend and NestJS backend (after approval).
-- [ ] Phase 3: PostgreSQL + Prisma foundation.
+- [ ] Phase 2 follow-up: decide default web build bundler (`next build --webpack` verified; Turbopack build hit OS symlink error in this environment).
 - [ ] Phase 3: PostgreSQL + Prisma foundation.
 - [ ] Phase 4: Authentication and authorization.
 - [ ] Phase 5: Workspace and project management.
@@ -41,9 +43,10 @@
 - AI workflow requires inspect -> plan -> explicit approval -> implement -> verify -> diff review -> commit approval.
 
 ## Known Limitations
-- No runnable application source (Next.js/NestJS) yet; workspace has config packages only.
+- Apps are minimal scaffolds only (health check/demo page); no product features.
+- `next build` (Turbopack) failed in this environment with `Invalid symlink: Invalid argument (os error 22)`; `next build --webpack` passed.
 - No automated tests/CI configured yet.
-- Skill discovery was validated by file structure/frontmatter checks; runtime `opencode` skill-loading was not executed.
+- API lint script exists but ESLint config is not set up yet for `apps/api`.
 
 ## Next Recommended Task
-- Commit Phase 1 foundation changes (after approval), then Phase 2: initialize `apps/web` (Next.js) and `apps/api` (NestJS) with minimal TypeScript setup.
+- Commit Phase 2 initialization changes (after approval), then Phase 3: add PostgreSQL + Prisma foundation in `apps/api`.
