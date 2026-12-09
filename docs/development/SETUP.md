@@ -61,13 +61,16 @@ Do not commit secrets. Use local `.env` files (gitignored) and provide `.env.exa
 - `SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_DSN` — only when Sentry enabled
 
 ## Frontend/Backend Setup (current)
-- Backend env: copy `apps/api/.env.example` to `apps/api/.env` (set `PORT`, `CORS_ORIGIN`).
+- Backend env: copy `apps/api/.env.example` to `apps/api/.env` (set `PORT`, `CORS_ORIGIN`, `DATABASE_URL`).
 - Frontend env: copy `apps/web/.env.example` to `apps/web/.env.local` (set `NEXT_PUBLIC_API_URL`).
 - Backend dev: `pnpm --filter @devflow/api dev` (default `http://localhost:3001`, health: `/health`).
 - Frontend dev: `pnpm --filter @devflow/web dev` (default `http://localhost:3000`).
-- Prisma: generate/migrate commands will be documented once schema exists; destructive migration commands require explicit approval.
+- Prisma (foundation only): schema at `apps/api/prisma/schema.prisma` (no domain models yet).
+  - Validate: `pnpm --filter @devflow/api prisma:validate`
+  - Generate client: `pnpm --filter @devflow/api prisma:generate`
+  - Migrations (`migrate dev/deploy/reset`): **not executed here**; require real DB + explicit approval, and destructive migration commands require explicit approval.
 
 ## Verification Note
 - Verified: Node `v22.23.4`, npm `10.9.1`, pnpm `9.15.9`.
-- Executed/verified: `pnpm install`; `pnpm --filter @devflow/api typecheck`; `pnpm --filter @devflow/api build`; `pnpm --filter @devflow/web typecheck`; `pnpm --filter @devflow/web exec next build --webpack`.
+- Executed/verified: `pnpm install`; `pnpm --filter @devflow/api typecheck`; `pnpm --filter @devflow/api build`; `pnpm --filter @devflow/web typecheck`; `pnpm --filter @devflow/web exec next build --webpack`; `pnpm --filter @devflow/api prisma:validate` (pass); `pnpm --filter @devflow/api prisma:generate` (pass).
 - Not passing/partial: `pnpm --filter @devflow/web build` (Turbopack default) failed in this env with symlink OS error; API lint config not wired yet.
