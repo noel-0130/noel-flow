@@ -2,12 +2,12 @@
 
 ## Project
 - **Name:** DevFlow
-- **Phase:** Phase 0 — Repository Foundation (documentation and AI workflow setup)
+- **Phase:** Phase 1 — Monorepo Foundation (baseline configured)
 - **Last updated:** 2026-12-09
 
 ## Current Implementation Status
-- **Implemented:** Repository instruction/docs foundation only (`AGENTS.md`, OpenCode skills, initial README, development docs).
-- **Not implemented:** All application features and platform infrastructure (no frontend app, no backend app, no database schema, no realtime/jobs, no CI/CD, no Docker runtime setup).
+- **Implemented:** Repository instruction/docs foundation; monorepo foundation config files (`package.json`, `pnpm-workspace.yaml`, `turbo.json`, `.nvmrc`, shared TS/ESLint config packages); pnpm install completed and lockfile generated.
+- **Not implemented:** Next.js/NestJS apps, database schema, auth, features, realtime/jobs, tests/CI, Docker runtime.
 
 ## Completed Tasks
 - [x] Inspect existing repository state and preserve existing files.
@@ -15,10 +15,13 @@
 - [x] Create 12 modular OpenCode skills under `.opencode/skills/`.
 - [x] Create initial `README.md`.
 - [x] Create `docs/development/STATUS.md` and `docs/development/SETUP.md`.
+- [x] Create Phase 1 monorepo foundation config files and shared config package skeletons.
+- [x] Install dependencies with pnpm (`pnpm@9.15.9`) and generate `pnpm-lock.yaml`.
+- [x] Verify tooling: `pnpm -v` (9.15.9), `pnpm exec turbo --version` (2.11.14).
 
 ## Pending Tasks (planned roadmap)
-- [ ] Phase 1: Monorepo foundation (pnpm workspace, Turborepo, shared configs).
-- [ ] Phase 2: Initialize Next.js frontend and NestJS backend.
+- [ ] Phase 2: Initialize Next.js frontend and NestJS backend (after approval).
+- [ ] Phase 3: PostgreSQL + Prisma foundation.
 - [ ] Phase 3: PostgreSQL + Prisma foundation.
 - [ ] Phase 4: Authentication and authorization.
 - [ ] Phase 5: Workspace and project management.
@@ -38,9 +41,9 @@
 - AI workflow requires inspect -> plan -> explicit approval -> implement -> verify -> diff review -> commit approval.
 
 ## Known Limitations
-- No runnable application, package manifests, or workspace tooling configured yet.
+- No runnable application source (Next.js/NestJS) yet; workspace has config packages only.
 - No automated tests/CI configured yet.
 - Skill discovery was validated by file structure/frontmatter checks; runtime `opencode` skill-loading was not executed.
 
 ## Next Recommended Task
-- Phase 1 (after approval): initialize pnpm workspace + Turborepo + base repo configs (`package.json`, `pnpm-workspace.yaml`, `turbo.json`, shared TS/ESLint config packages) with minimal, verified setup.
+- Commit Phase 1 foundation changes (after approval), then Phase 2: initialize `apps/web` (Next.js) and `apps/api` (NestJS) with minimal TypeScript setup.
