@@ -14,13 +14,8 @@ import {
 } from "@/components/ui";
 import { ApiError, workspacesApi } from "@/lib/api";
 import { formatDate } from "@/lib/format";
-import type { WorkspaceListItem, WorkspaceRole } from "@/lib/types";
-
-const roleTones: Record<WorkspaceRole, "amber" | "blue" | "zinc"> = {
-  OWNER: "amber",
-  ADMIN: "blue",
-  MEMBER: "zinc",
-};
+import { roleTones } from "@/lib/roles";
+import type { WorkspaceListItem } from "@/lib/types";
 
 export default function WorkspacesPage() {
   const router = useRouter();

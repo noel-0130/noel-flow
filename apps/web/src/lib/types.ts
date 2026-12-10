@@ -48,3 +48,13 @@ export type Project = {
   createdAt: string;
   updatedAt: string;
 };
+
+export type WorkspaceMember = {
+  id: string;
+  role: WorkspaceRole;
+  createdAt: string;
+  user: {
+    id: string;
+    email: string;
+  };
+};

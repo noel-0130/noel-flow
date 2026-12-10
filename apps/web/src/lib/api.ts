@@ -5,6 +5,7 @@ import type {
   User,
   Workspace,
   WorkspaceListItem,
+  WorkspaceMember,
 } from "./types";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
@@ -141,6 +142,29 @@ export const workspacesApi = {
     }),
   remove: (workspaceId: string) =>
     apiFetch<void>(`/workspaces/${workspaceId}`, { method: "DELETE" }),
+  listMembers: (workspaceId: string) =>
+    apiFetch<WorkspaceMember[]>(`/workspaces/${workspaceId}/members`),
+  addMember: (
+    workspaceId: string,
+    body: { email: string; role?: "ADMIN" | "MEMBER" },
+  ) =>
+    apiFetch<WorkspaceMember>(`/workspaces/${workspaceId}/members`, {
+      method: "POST",
+      body,
+    }),
+  updateMemberRole: (
+    workspaceId: string,
+    memberId: string,
+    role: "ADMIN" | "MEMBER",
+  ) =>
+    apiFetch<WorkspaceMember>(
+      `/workspaces/${workspaceId}/members/${memberId}`,
+      { method: "PATCH", body: { role } },
+    ),
+  removeMember: (workspaceId: string, memberId: string) =>
+    apiFetch<void>(`/workspaces/${workspaceId}/members/${memberId}`, {
+      method: "DELETE",
+    }),
 };
 
 export const projectsApi = {

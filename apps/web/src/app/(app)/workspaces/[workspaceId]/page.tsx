@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import {
   Badge,
   Button,
+  buttonClass,
   Card,
   EmptyState,
   ErrorText,
@@ -17,17 +18,13 @@ import {
 } from "@/components/ui";
 import { ApiError, projectsApi, workspacesApi } from "@/lib/api";
 import { formatDate } from "@/lib/format";
+import { roleTones } from "@/lib/roles";
 import type { Project, Workspace, WorkspaceRole } from "@/lib/types";
-
-const roleTones: Record<WorkspaceRole, "amber" | "blue" | "zinc"> = {
-  OWNER: "amber",
-  ADMIN: "blue",
-  MEMBER: "zinc",
-};
 
 export default function WorkspaceDetailPage() {
   const params = useParams<{ workspaceId: string }>();
   const workspaceId = params.workspaceId;
+  const router = useRouter();
 
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
@@ -52,6 +49,17 @@ export default function WorkspaceDetailPage() {
   const [deleteTarget, setDeleteTarget] = useState<Project | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [workspaceName, setWorkspaceName] = useState("");
+  const [savingSettings, setSavingSettings] = useState(false);
+  const [settingsError, setSettingsError] = useState<string | null>(null);
+
+  const [deleteWorkspaceOpen, setDeleteWorkspaceOpen] = useState(false);
+  const [deletingWorkspace, setDeletingWorkspace] = useState(false);
+  const [deleteWorkspaceError, setDeleteWorkspaceError] = useState<
+    string | null
+  >(null);
 
   useEffect(() => {
     let active = true;
@@ -178,7 +186,68 @@ export default function WorkspaceDetailPage() {
     }
   }
 
-  const canDelete = role === "OWNER" || role === "ADMIN";
+  function openSettings() {
+    setWorkspaceName(workspace?.name ?? "");
+    setSettingsError(null);
+    setSettingsOpen(true);
+  }
+
+  async function handleRenameWorkspace(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!workspace) return;
+
+    const name = workspaceName.trim();
+    if (!name) {
+      setSettingsError("Name is required");
+      return;
+    }
+
+    setSavingSettings(true);
+    setSettingsError(null);
+
+    try {
+      const updated = await workspacesApi.update(workspace.id, { name });
+      setWorkspace((current) =>
+        current
+          ? {
+              ...current,
+              name: updated.name,
+              slug: updated.slug,
+              updatedAt: updated.updatedAt,
+            }
+          : updated,
+      );
+      setSettingsOpen(false);
+    } catch (err) {
+      setSettingsError(
+        err instanceof ApiError ? err.message : "Failed to rename workspace",
+      );
+    } finally {
+      setSavingSettings(false);
+    }
+  }
+
+  async function handleDeleteWorkspace() {
+    if (!workspace) return;
+
+    setDeletingWorkspace(true);
+    setDeleteWorkspaceError(null);
+
+    try {
+      await workspacesApi.remove(workspace.id);
+      router.push("/workspaces");
+    } catch (err) {
+      setDeleteWorkspaceError(
+        err instanceof ApiError ? err.message : "Failed to delete workspace",
+      );
+    } finally {
+      setDeletingWorkspace(false);
+    }
+  }
+
+  const canManageWorkspace = role === "OWNER" || role === "ADMIN";
+  const isOwner = role === "OWNER";
+  const canDelete = canManageWorkspace;
 
   return (
     <div className="space-y-6">
@@ -229,6 +298,23 @@ export default function WorkspaceDetailPage() {
                 <p className="mt-1 font-mono text-xs text-zinc-500">
                   {workspace.slug}
                 </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Link
+                  href={`/workspaces/${workspaceId}/members`}
+                  className={buttonClass({ variant: "secondary", size: "sm" })}
+                >
+                  Members
+                </Link>
+                {canManageWorkspace ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={openSettings}
+                  >
+                    Settings
+                  </Button>
+                ) : null}
               </div>
             </div>
 
@@ -484,6 +570,101 @@ export default function WorkspaceDetailPage() {
         {deleteError ? (
           <div className="mt-2">
             <ErrorText>{deleteError}</ErrorText>
+          </div>
+        ) : null}
+      </Modal>
+
+      <Modal
+        open={settingsOpen}
+        title="Workspace settings"
+        onClose={() => setSettingsOpen(false)}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setSettingsOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form="workspace-settings-form"
+              disabled={savingSettings}
+            >
+              {savingSettings ? "Saving..." : "Save"}
+            </Button>
+          </>
+        }
+      >
+        <form
+          id="workspace-settings-form"
+          className="space-y-4"
+          onSubmit={handleRenameWorkspace}
+        >
+          <div className="space-y-1.5">
+            <Label htmlFor="workspace-name">Name</Label>
+            <Input
+              id="workspace-name"
+              required
+              maxLength={100}
+              value={workspaceName}
+              onChange={(event) => setWorkspaceName(event.target.value)}
+            />
+          </div>
+          {settingsError ? <ErrorText>{settingsError}</ErrorText> : null}
+          {isOwner ? (
+            <div className="rounded-md border border-red-200 bg-red-50 p-3">
+              <p className="text-sm font-semibold text-red-800">Danger zone</p>
+              <p className="mt-1 text-sm text-red-700">
+                Deleting this workspace removes all of its projects and
+                memberships.
+              </p>
+              <Button
+                variant="danger"
+                size="sm"
+                className="mt-3"
+                onClick={() => {
+                  setSettingsOpen(false);
+                  setDeleteWorkspaceError(null);
+                  setDeleteWorkspaceOpen(true);
+                }}
+              >
+                Delete workspace
+              </Button>
+            </div>
+          ) : null}
+        </form>
+      </Modal>
+
+      <Modal
+        open={deleteWorkspaceOpen}
+        title="Delete workspace"
+        onClose={() => setDeleteWorkspaceOpen(false)}
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => setDeleteWorkspaceOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              disabled={deletingWorkspace}
+              onClick={() => {
+                void handleDeleteWorkspace();
+              }}
+            >
+              {deletingWorkspace ? "Deleting..." : "Delete workspace"}
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm text-zinc-600">
+          Delete{" "}
+          <span className="font-medium text-zinc-900">{workspace?.name}</span>?
+          This removes all projects and memberships and cannot be undone.
+        </p>
+        {deleteWorkspaceError ? (
+          <div className="mt-2">
+            <ErrorText>{deleteWorkspaceError}</ErrorText>
           </div>
         ) : null}
       </Modal>
