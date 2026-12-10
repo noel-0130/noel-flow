@@ -2,12 +2,12 @@
 
 ## Project
 - **Name:** DevFlow
-- **Phase:** Phase 5 — Workspace and project management (complete)
+- **Phase:** Phase 6 — Issue tracking (backend complete; web UI next)
 - **Last updated:** 2026-12-10
 
 ## Current Implementation Status
-- **Implemented:** Repo/docs foundation; monorepo baseline (pnpm/turbo/shared configs); minimal `apps/web` (Next.js + TS + Tailwind) and `apps/api` (NestJS + TS) initialized; basic health-check communication (`GET /health` + web status fetch); Prisma foundation in `apps/api` (Prisma schema datasource/generator, `PrismaModule/PrismaService`, env placeholder/scripts); auth (`User` model with global `Role`, register/login/refresh/logout/me endpoints, JWT access tokens, rotating hashed refresh tokens with revocation, bcrypt hashing, `@Roles`/`RolesGuard`, DTO validation, global `ValidationPipe`); workspaces/projects backend (`Workspace`, `WorkspaceMember` with `WorkspaceRole`, `Project` models; workspace CRUD + members, nested project CRUD, membership + role authorization; workspace member management: add existing user by email, change member role, remove member, with OWNER/ADMIN rules). Migrations `init_user`, `auth_refresh_tokens`, `workspaces_projects` applied to the dev database (Render Postgres); auth, workspace/project, and member-management flows smoke-tested. Web UI (`apps/web`): login/register with client auth provider and token auto-refresh, protected app shell, workspaces list/create/detail, project create/edit/delete, member list/add/role-change/remove, and workspace rename/delete — all with loading/empty/error states.
-- **Not implemented:** Email-based invites/pending invitations, ownership transfer, issues/boards/collaboration, password reset/email verification, realtime gateways, background jobs, CI, Docker runtime.
+- **Implemented:** Repo/docs foundation; monorepo baseline (pnpm/turbo/shared configs); minimal `apps/web` (Next.js + TS + Tailwind) and `apps/api` (NestJS + TS) initialized; basic health-check communication (`GET /health` + web status fetch); Prisma foundation in `apps/api` (Prisma schema datasource/generator, `PrismaModule/PrismaService`, env placeholder/scripts); auth (`User` model with global `Role`, register/login/refresh/logout/me endpoints, JWT access tokens, rotating hashed refresh tokens with revocation, bcrypt hashing, `@Roles`/`RolesGuard`, DTO validation, global `ValidationPipe`); workspaces/projects backend (`Workspace`, `WorkspaceMember` with `WorkspaceRole`, `Project` models; workspace CRUD + members, nested project CRUD, membership + role authorization; workspace member management: add existing user by email, change member role, remove member, with OWNER/ADMIN rules); issue tracking backend (`Issue` model with `IssueStatus`/`IssuePriority`/`IssueType`, per-project atomic numbering via `Project.issueCounter`, nested issue CRUD under projects, filters/search/pagination, assignee membership validation, reporter tracking, OWNER/ADMIN issue deletion). Migrations `init_user`, `auth_refresh_tokens`, `workspaces_projects`, `issues` applied to the dev database (Render Postgres); auth, workspace/project, member-management, and issue flows smoke-tested. Web UI (`apps/web`): login/register with client auth provider and token auto-refresh, protected app shell, workspaces list/create/detail, project create/edit/delete, member list/add/role-change/remove, and workspace rename/delete — all with loading/empty/error states.
+- **Not implemented:** Email-based invites/pending invitations, ownership transfer, issue web UI, boards/collaboration, password reset/email verification, realtime gateways, background jobs, CI, Docker runtime.
 
 ## Completed Tasks
 - [x] Inspect existing repository state and preserve existing files.
@@ -46,13 +46,18 @@
 - [x] Add web member management UI (`/workspaces/:id/members`): member list, add existing user by email, role change (owner-only admin assignment), remove with confirmation; role-aware controls.
 - [x] Add web workspace settings: rename modal and owner-only delete with confirmation; project delete remains role-gated.
 - [x] Verify web member/settings UI: `lint`, `typecheck`, and `next build --webpack` pass (new route generated).
+- [x] Add Phase 6 issue models: `Issue` with `IssueStatus` (BACKLOG/TODO/IN_PROGRESS/IN_REVIEW/DONE), `IssuePriority` (LOW/MEDIUM/HIGH/URGENT), `IssueType` (TASK/BUG/STORY), `Project.issueCounter`; applied additive `issues` migration.
+- [x] Add nested issue APIs (`/workspaces/:workspaceId/projects/:projectId/issues`): create with atomic per-project numbering, list with status/priority/type/assignee/search filters + pagination, get, update (including assignee connect/disconnect), OWNER/ADMIN delete.
+- [x] Validate assignee is a workspace member on create/update; issue lookups scoped to their project (cross-project 404).
+- [x] Add `IssuesService` unit tests; 62/62 API tests pass; typecheck/build pass.
+- [x] Smoke test issues (numbering, defaults, filters, pagination, assignee rules, project scoping, member 403 on delete, owner delete 204); test data removed.
 
 ## Pending Tasks (planned roadmap)
 - [ ] Phase 2 follow-up: decide default web build bundler (`next build --webpack` verified; Turbopack build hit OS symlink error in this environment).
 - [x] Phase 3 follow-up: set real `DATABASE_URL` (user-managed) and apply the initial `init_user` Prisma migration.
 - [x] Phase 4: Authentication and authorization (core: register/login/refresh/logout/me, rotating refresh tokens, global roles + guard).
 - [x] Phase 5: Workspace and project management (backend + web UI: auth, workspaces, projects, members, settings).
-- [ ] Phase 6: Issue tracking.
+- [ ] Phase 6: Issue tracking (backend complete; issue web UI pending).
 - [ ] Phase 7: Kanban and real-time updates.
 - [ ] Phase 8: Collaboration (comments/activity/notifications).
 - [ ] Phase 9: Testing and monitoring (Jest/Playwright/Sentry).
@@ -69,7 +74,7 @@
 - Prisma pinned to stable v6 in `apps/api`; migrations must be reviewed/approved before applying. Applied migrations via `migrate diff` + `migrate deploy` (no shadow DB required on managed Postgres).
 
 ## Known Limitations
-- Web UI covers auth, workspaces, projects, and members; issues/boards/collaboration are not implemented.
+- Issue tracking backend is implemented; issue web UI, boards, and collaboration are not implemented yet.
 - The workspace settings UI renames by name only; slug editing is API-only.
 - Workspace roles are `OWNER`/`ADMIN`/`MEMBER`; global `USER`/`ADMIN` remains for account-level authorization.
 - Adding a member requires an existing account (email lookup); there are no pending invitations, email delivery, or ownership transfer yet.
@@ -83,4 +88,4 @@
 - API lint script exists but ESLint config is not set up yet for `apps/api`.
 
 ## Next Recommended Task
-- Start Phase 6: issue tracking backend (issue models, CRUD API, project/workspace scoping and authorization), then issue UI.
+- Add the Phase 6 issue web UI (project issue list with filters, create/edit issue, assignee selection, delete for OWNER/ADMIN) against the new issue API.
