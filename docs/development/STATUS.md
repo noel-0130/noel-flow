@@ -25,6 +25,7 @@
 - [x] Add initial auth scaffold: `User` model (`email` unique, `passwordHash`), `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, JWT strategy/guard, bcrypt hashing, class-validator DTOs, global `ValidationPipe`, `JWT_SECRET` env placeholder.
 - [x] Apply `init_user` migration to the empty dev DB using `prisma migrate diff` + `prisma migrate deploy`; verified status/introspection.
 - [x] Verify auth flow end-to-end (register 201, login 200, me 200 with token / 401 without, weak password 400, duplicate email 409, bad login 401); test user removed.
+- [x] Add Jest (`ts-jest`) config for `apps/api` and `AuthService` unit tests (register/login/findById success + failure paths); 7/7 tests pass via `pnpm test`. Separate `tsconfig.build.json` excludes specs from builds.
 
 ## Pending Tasks (planned roadmap)
 - [ ] Phase 2 follow-up: decide default web build bundler (`next build --webpack` verified; Turbopack build hit OS symlink error in this environment).
@@ -50,10 +51,11 @@
 ## Known Limitations
 - Apps are minimal scaffolds only (health check/demo page); no product features.
 - Auth uses access tokens only (no refresh/rotation); no roles/guards beyond JWT authentication yet.
-- No Jest config/tests for the API yet, so auth flows are not covered by automated tests.
+- Auth tests cover `AuthService` unit logic only; controller/guard integration and e2e auth flows are not yet tested.
+- `@nestjs/jwt` v12 is ESM-only; Jest 29 cannot load it directly, so unit tests mock `@nestjs/jwt` (runtime unaffected).
 - `next build` (Turbopack) failed in this environment with `Invalid symlink: Invalid argument (os error 22)`; `next build --webpack` passed.
-- No automated tests/CI configured yet.
+- No CI configured yet.
 - API lint script exists but ESLint config is not set up yet for `apps/api`.
 
 ## Next Recommended Task
-- Add Jest configuration and auth tests (service + controller/guard), then decide on refresh-token/role strategy for Phase 4.
+- Decide on refresh-token/role strategy to finish Phase 4, then add controller/guard/e2e auth coverage before moving to Phase 5 (workspaces/projects).
