@@ -2,12 +2,12 @@
 
 ## Project
 - **Name:** DevFlow
-- **Phase:** Phase 3 — PostgreSQL + Prisma foundation (minimal, no domain models)
+- **Phase:** Phase 4 — Authentication and authorization (in progress)
 - **Last updated:** 2026-12-10
 
 ## Current Implementation Status
-- **Implemented:** Repo/docs foundation; monorepo baseline (pnpm/turbo/shared configs); minimal `apps/web` (Next.js + TS + Tailwind) and `apps/api` (NestJS + TS) initialized; basic health-check communication (`GET /health` + web status fetch); Prisma foundation in `apps/api` (Prisma schema datasource/generator, `PrismaModule/PrismaService`, env placeholder/scripts).
-- **Not implemented:** Product features (auth/workspaces/projects/issues/boards/collaboration), database models/migrations applied to a real DB, realtime gateways, background jobs, automated tests/CI, Docker runtime.
+- **Implemented:** Repo/docs foundation; monorepo baseline (pnpm/turbo/shared configs); minimal `apps/web` (Next.js + TS + Tailwind) and `apps/api` (NestJS + TS) initialized; basic health-check communication (`GET /health` + web status fetch); Prisma foundation in `apps/api` (Prisma schema datasource/generator, `PrismaModule/PrismaService`, env placeholder/scripts); initial auth scaffold (`User` model, register/login/me endpoints, JWT strategy/guard, bcrypt hashing, DTO validation, global `ValidationPipe`); `init_user` migration applied to the dev database (render Postgres) and auth flow smoke-tested end-to-end.
+- **Not implemented:** Product features (workspaces/projects/issues/boards/collaboration), refresh tokens/roles, realtime gateways, background jobs, automated tests/CI, Docker runtime.
 
 ## Completed Tasks
 - [x] Inspect existing repository state and preserve existing files.
@@ -22,11 +22,14 @@
 - [x] Add basic API health endpoint (`GET /health`) and web health-status fetch/display.
 - [x] Verify: `pnpm --filter @devflow/api typecheck/build` pass; `pnpm --filter @devflow/web typecheck` pass; `pnpm --filter @devflow/web build` fails on Turbopack symlink OS error, passes with `--webpack`.
 - [x] Add Prisma foundation to `apps/api` (schema, Prisma module/service, scripts, `DATABASE_URL` placeholder). No migrations executed.
+- [x] Add initial auth scaffold: `User` model (`email` unique, `passwordHash`), `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, JWT strategy/guard, bcrypt hashing, class-validator DTOs, global `ValidationPipe`, `JWT_SECRET` env placeholder.
+- [x] Apply `init_user` migration to the empty dev DB using `prisma migrate diff` + `prisma migrate deploy`; verified status/introspection.
+- [x] Verify auth flow end-to-end (register 201, login 200, me 200 with token / 401 without, weak password 400, duplicate email 409, bad login 401); test user removed.
 
 ## Pending Tasks (planned roadmap)
 - [ ] Phase 2 follow-up: decide default web build bundler (`next build --webpack` verified; Turbopack build hit OS symlink error in this environment).
-- [ ] Phase 3 follow-up: set real `DATABASE_URL` (user-managed), create/apply initial Prisma migration when first models are approved.
-- [ ] Phase 4: Authentication and authorization.
+- [x] Phase 3 follow-up: set real `DATABASE_URL` (user-managed) and apply the initial `init_user` Prisma migration.
+- [ ] Phase 4: Authentication and authorization (in progress — add tests, refresh/roles as needed).
 - [ ] Phase 5: Workspace and project management.
 - [ ] Phase 6: Issue tracking.
 - [ ] Phase 7: Kanban and real-time updates.
@@ -42,14 +45,15 @@
 - Docker is intentionally deferred; no Dockerfiles/Compose until approved phase.
 - Official commit format: `<type>(<module>): <short description>`; no ticket IDs; no auto-commits.
 - AI workflow requires inspect -> plan -> explicit approval -> implement -> verify -> diff review -> commit approval.
-- Prisma pinned to stable v6 in `apps/api` for foundation; no migrations executed without explicit approval/real DB context.
+- Prisma pinned to stable v6 in `apps/api`; migrations must be reviewed/approved before applying. Applied migrations via `migrate diff` + `migrate deploy` (no shadow DB required on managed Postgres).
 
 ## Known Limitations
 - Apps are minimal scaffolds only (health check/demo page); no product features.
-- Prisma schema has no domain models yet; no DB migration has been created/applied.
+- Auth uses access tokens only (no refresh/rotation); no roles/guards beyond JWT authentication yet.
+- No Jest config/tests for the API yet, so auth flows are not covered by automated tests.
 - `next build` (Turbopack) failed in this environment with `Invalid symlink: Invalid argument (os error 22)`; `next build --webpack` passed.
 - No automated tests/CI configured yet.
 - API lint script exists but ESLint config is not set up yet for `apps/api`.
 
 ## Next Recommended Task
-- Set local `DATABASE_URL` and confirm DB connectivity, then plan Phase 4 (auth) schema/migration with explicit approval before any migration execution.
+- Add Jest configuration and auth tests (service + controller/guard), then decide on refresh-token/role strategy for Phase 4.
