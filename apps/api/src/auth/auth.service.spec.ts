@@ -1,6 +1,8 @@
 import { ConflictException, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import { Role } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
+import { createHash } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthService } from './auth.service';
 
@@ -18,6 +20,11 @@ const prismaMock = {
     findUnique: jest.fn(),
     create: jest.fn(),
   },
+  refreshToken: {
+    findUnique: jest.fn(),
+    create: jest.fn(),
+    updateMany: jest.fn(),
+  },
 };
 
 const jwtMock = {
@@ -26,18 +33,20 @@ const jwtMock = {
 
 const bcryptMock = bcrypt as jest.Mocked<typeof bcrypt>;
 
+const sha256 = (value: string) =>
+  createHash('sha256').update(value).digest('hex');
+
 const createdAt = new Date('2026-01-01T00:00:00.000Z');
-const userRecord = {
+const selectedUser = {
   id: 'user_1',
   email: 'jane@example.com',
-  passwordHash: 'hashed-password',
+  role: Role.USER,
   createdAt,
-  updatedAt: createdAt,
 };
-const selectedUser = {
-  id: userRecord.id,
-  email: userRecord.email,
-  createdAt: userRecord.createdAt,
+const userRecord = {
+  ...selectedUser,
+  passwordHash: 'hashed-password',
+  updatedAt: createdAt,
 };
 
 describe('AuthService', () => {
@@ -49,10 +58,11 @@ describe('AuthService', () => {
       jwtMock as unknown as JwtService,
     );
     jwtMock.sign.mockReturnValue('signed-token');
+    prismaMock.refreshToken.create.mockResolvedValue({});
   });
 
   describe('register', () => {
-    it('hashes the password, creates the user, and returns a token', async () => {
+    it('hashes the password, creates the user, and issues tokens', async () => {
       prismaMock.user.findUnique.mockResolvedValue(null);
       bcryptMock.hash.mockResolvedValue('hashed-password' as never);
       prismaMock.user.create.mockResolvedValue(selectedUser);
@@ -68,16 +78,23 @@ describe('AuthService', () => {
       expect(bcryptMock.hash).toHaveBeenCalledWith('password123', 12);
       expect(prismaMock.user.create).toHaveBeenCalledWith({
         data: { email: 'jane@example.com', passwordHash: 'hashed-password' },
-        select: { id: true, email: true, createdAt: true },
+        select: { id: true, email: true, role: true, createdAt: true },
       });
       expect(jwtMock.sign).toHaveBeenCalledWith({
         sub: 'user_1',
         email: 'jane@example.com',
+        role: Role.USER,
       });
-      expect(result).toEqual({
-        accessToken: 'signed-token',
-        user: selectedUser,
+      expect(result.accessToken).toBe('signed-token');
+      expect(result.refreshToken).toMatch(/^[a-f0-9]{64}$/);
+      expect(result.user).toEqual(selectedUser);
+
+      const storedToken = prismaMock.refreshToken.create.mock.calls[0][0];
+      expect(storedToken.data).toMatchObject({
+        tokenHash: sha256(result.refreshToken),
+        userId: 'user_1',
       });
+      expect(storedToken.data.expiresAt.getTime()).toBeGreaterThan(Date.now());
     });
 
     it('throws ConflictException when the email already exists', async () => {
@@ -89,11 +106,12 @@ describe('AuthService', () => {
 
       expect(bcryptMock.hash).not.toHaveBeenCalled();
       expect(prismaMock.user.create).not.toHaveBeenCalled();
+      expect(prismaMock.refreshToken.create).not.toHaveBeenCalled();
     });
   });
 
   describe('login', () => {
-    it('returns a token when credentials are valid', async () => {
+    it('issues tokens when credentials are valid', async () => {
       prismaMock.user.findUnique.mockResolvedValue(userRecord);
       bcryptMock.compare.mockResolvedValue(true as never);
 
@@ -110,6 +128,7 @@ describe('AuthService', () => {
         'hashed-password',
       );
       expect(result.accessToken).toBe('signed-token');
+      expect(result.refreshToken).toMatch(/^[a-f0-9]{64}$/);
       expect(result.user).toEqual(selectedUser);
     });
 
@@ -133,14 +152,130 @@ describe('AuthService', () => {
     });
   });
 
+  describe('refresh', () => {
+    const refreshToken = 'refresh-token-value';
+
+    it('rotates the token and issues a new pair', async () => {
+      prismaMock.refreshToken.findUnique.mockResolvedValue({
+        id: 'rt_1',
+        tokenHash: sha256(refreshToken),
+        userId: 'user_1',
+        expiresAt: new Date(Date.now() + 60_000),
+        revokedAt: null,
+        createdAt,
+        user: selectedUser,
+      });
+      prismaMock.refreshToken.updateMany.mockResolvedValue({ count: 1 });
+
+      const result = await service.refresh(refreshToken);
+
+      expect(prismaMock.refreshToken.findUnique).toHaveBeenCalledWith({
+        where: { tokenHash: sha256(refreshToken) },
+        include: {
+          user: {
+            select: { id: true, email: true, role: true, createdAt: true },
+          },
+        },
+      });
+      expect(prismaMock.refreshToken.updateMany).toHaveBeenCalledWith({
+        where: { id: 'rt_1', revokedAt: null },
+        data: { revokedAt: expect.any(Date) },
+      });
+      expect(result.accessToken).toBe('signed-token');
+      expect(result.refreshToken).not.toBe(refreshToken);
+      expect(result.user).toEqual(selectedUser);
+    });
+
+    it('rejects an unknown token', async () => {
+      prismaMock.refreshToken.findUnique.mockResolvedValue(null);
+
+      await expect(service.refresh(refreshToken)).rejects.toBeInstanceOf(
+        UnauthorizedException,
+      );
+      expect(prismaMock.refreshToken.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('rejects a revoked token', async () => {
+      prismaMock.refreshToken.findUnique.mockResolvedValue({
+        id: 'rt_1',
+        tokenHash: sha256(refreshToken),
+        userId: 'user_1',
+        expiresAt: new Date(Date.now() + 60_000),
+        revokedAt: new Date(),
+        createdAt,
+        user: selectedUser,
+      });
+
+      await expect(service.refresh(refreshToken)).rejects.toBeInstanceOf(
+        UnauthorizedException,
+      );
+      expect(prismaMock.refreshToken.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('revokes and rejects an expired token', async () => {
+      prismaMock.refreshToken.findUnique.mockResolvedValue({
+        id: 'rt_1',
+        tokenHash: sha256(refreshToken),
+        userId: 'user_1',
+        expiresAt: new Date(Date.now() - 60_000),
+        revokedAt: null,
+        createdAt,
+        user: selectedUser,
+      });
+      prismaMock.refreshToken.updateMany.mockResolvedValue({ count: 1 });
+
+      await expect(service.refresh(refreshToken)).rejects.toBeInstanceOf(
+        UnauthorizedException,
+      );
+      expect(prismaMock.refreshToken.updateMany).toHaveBeenCalledWith({
+        where: { id: 'rt_1', revokedAt: null },
+        data: { revokedAt: expect.any(Date) },
+      });
+    });
+
+    it('rejects when the token was already rotated concurrently', async () => {
+      prismaMock.refreshToken.findUnique.mockResolvedValue({
+        id: 'rt_1',
+        tokenHash: sha256(refreshToken),
+        userId: 'user_1',
+        expiresAt: new Date(Date.now() + 60_000),
+        revokedAt: null,
+        createdAt,
+        user: selectedUser,
+      });
+      prismaMock.refreshToken.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(service.refresh(refreshToken)).rejects.toBeInstanceOf(
+        UnauthorizedException,
+      );
+      expect(prismaMock.refreshToken.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('logout', () => {
+    it('revokes the matching active refresh token', async () => {
+      prismaMock.refreshToken.updateMany.mockResolvedValue({ count: 1 });
+
+      await service.logout('refresh-token-value');
+
+      expect(prismaMock.refreshToken.updateMany).toHaveBeenCalledWith({
+        where: {
+          tokenHash: sha256('refresh-token-value'),
+          revokedAt: null,
+        },
+        data: { revokedAt: expect.any(Date) },
+      });
+    });
+  });
+
   describe('findById', () => {
-    it('returns the user when found', async () => {
+    it('returns the user including role when found', async () => {
       prismaMock.user.findUnique.mockResolvedValue(selectedUser);
 
       await expect(service.findById('user_1')).resolves.toEqual(selectedUser);
       expect(prismaMock.user.findUnique).toHaveBeenCalledWith({
         where: { id: 'user_1' },
-        select: { id: true, email: true, createdAt: true },
+        select: { id: true, email: true, role: true, createdAt: true },
       });
     });
 

@@ -2,12 +2,12 @@
 
 ## Project
 - **Name:** DevFlow
-- **Phase:** Phase 4 — Authentication and authorization (in progress)
+- **Phase:** Phase 4 — Authentication and authorization (core complete)
 - **Last updated:** 2026-12-10
 
 ## Current Implementation Status
-- **Implemented:** Repo/docs foundation; monorepo baseline (pnpm/turbo/shared configs); minimal `apps/web` (Next.js + TS + Tailwind) and `apps/api` (NestJS + TS) initialized; basic health-check communication (`GET /health` + web status fetch); Prisma foundation in `apps/api` (Prisma schema datasource/generator, `PrismaModule/PrismaService`, env placeholder/scripts); initial auth scaffold (`User` model, register/login/me endpoints, JWT strategy/guard, bcrypt hashing, DTO validation, global `ValidationPipe`); `init_user` migration applied to the dev database (render Postgres) and auth flow smoke-tested end-to-end.
-- **Not implemented:** Product features (workspaces/projects/issues/boards/collaboration), refresh tokens/roles, realtime gateways, background jobs, automated tests/CI, Docker runtime.
+- **Implemented:** Repo/docs foundation; monorepo baseline (pnpm/turbo/shared configs); minimal `apps/web` (Next.js + TS + Tailwind) and `apps/api` (NestJS + TS) initialized; basic health-check communication (`GET /health` + web status fetch); Prisma foundation in `apps/api` (Prisma schema datasource/generator, `PrismaModule/PrismaService`, env placeholder/scripts); auth (`User` model with global `Role`, register/login/refresh/logout/me endpoints, JWT access tokens, rotating hashed refresh tokens with revocation, bcrypt hashing, `@Roles`/`RolesGuard`, DTO validation, global `ValidationPipe`); `init_user` and `auth_refresh_tokens` migrations applied to the dev database (Render Postgres) and the full auth flow smoke-tested end-to-end.
+- **Not implemented:** Product features (workspaces/projects/issues/boards/collaboration), workspace-scoped roles/permissions, password reset/email verification, realtime gateways, background jobs, CI, Docker runtime.
 
 ## Completed Tasks
 - [x] Inspect existing repository state and preserve existing files.
@@ -25,12 +25,17 @@
 - [x] Add initial auth scaffold: `User` model (`email` unique, `passwordHash`), `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, JWT strategy/guard, bcrypt hashing, class-validator DTOs, global `ValidationPipe`, `JWT_SECRET` env placeholder.
 - [x] Apply `init_user` migration to the empty dev DB using `prisma migrate diff` + `prisma migrate deploy`; verified status/introspection.
 - [x] Verify auth flow end-to-end (register 201, login 200, me 200 with token / 401 without, weak password 400, duplicate email 409, bad login 401); test user removed.
-- [x] Add Jest (`ts-jest`) config for `apps/api` and `AuthService` unit tests (register/login/findById success + failure paths); 7/7 tests pass via `pnpm test`. Separate `tsconfig.build.json` excludes specs from builds.
+- [x] Add Jest (`ts-jest`) config for `apps/api` and `AuthService` unit tests (register/login/findById success + failure paths); `tsconfig.build.json` excludes specs from builds.
+- [x] Add refresh-token flow: opaque 32-byte tokens stored as SHA-256 hashes, 15m access tokens / 7d refresh tokens, rotation on refresh, logout revocation, expired/revoked reuse rejection.
+- [x] Add global `Role` enum (`USER`/`ADMIN`), `User.role`, `@Roles` decorator, and `RolesGuard` for authorization.
+- [x] Add `auth_refresh_tokens` migration (additive) and apply via `migrate deploy`.
+- [x] Extend tests: `AuthService` (refresh rotation/rejection/logout/role) + `RolesGuard`; 17/17 pass via `pnpm test`; typecheck/build pass.
+- [x] Smoke test full flow: register → me → refresh (rotate) → old refresh reuse 401 → logout → refresh 401; test user/tokens removed.
 
 ## Pending Tasks (planned roadmap)
 - [ ] Phase 2 follow-up: decide default web build bundler (`next build --webpack` verified; Turbopack build hit OS symlink error in this environment).
 - [x] Phase 3 follow-up: set real `DATABASE_URL` (user-managed) and apply the initial `init_user` Prisma migration.
-- [ ] Phase 4: Authentication and authorization (in progress — add tests, refresh/roles as needed).
+- [x] Phase 4: Authentication and authorization (core: register/login/refresh/logout/me, rotating refresh tokens, global roles + guard).
 - [ ] Phase 5: Workspace and project management.
 - [ ] Phase 6: Issue tracking.
 - [ ] Phase 7: Kanban and real-time updates.
@@ -50,12 +55,13 @@
 
 ## Known Limitations
 - Apps are minimal scaffolds only (health check/demo page); no product features.
-- Auth uses access tokens only (no refresh/rotation); no roles/guards beyond JWT authentication yet.
-- Auth tests cover `AuthService` unit logic only; controller/guard integration and e2e auth flows are not yet tested.
+- Roles are global (`USER`/`ADMIN`); workspace-scoped roles/permissions arrive with Phase 5.
+- No password reset/email verification; refresh-token reuse detection is a basic reject (no session-wide revocation).
+- Auth tests cover `AuthService` and `RolesGuard` unit logic; controller integration and e2e auth flows are not yet automated (manually smoke-tested).
 - `@nestjs/jwt` v12 is ESM-only; Jest 29 cannot load it directly, so unit tests mock `@nestjs/jwt` (runtime unaffected).
 - `next build` (Turbopack) failed in this environment with `Invalid symlink: Invalid argument (os error 22)`; `next build --webpack` passed.
 - No CI configured yet.
 - API lint script exists but ESLint config is not set up yet for `apps/api`.
 
 ## Next Recommended Task
-- Decide on refresh-token/role strategy to finish Phase 4, then add controller/guard/e2e auth coverage before moving to Phase 5 (workspaces/projects).
+- Begin Phase 5: design workspace/project models, membership, and workspace-scoped roles; then add workspace/project CRUD APIs with authorization.
