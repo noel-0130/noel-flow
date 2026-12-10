@@ -13,7 +13,8 @@ import type {
   WorkspaceMember,
 } from "./types";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
+export const API_URL =
+  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 
 const AUTH_EXEMPT = new Set([
   "/auth/login",

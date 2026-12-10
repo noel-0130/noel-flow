@@ -18,6 +18,7 @@ import {
 } from "@/components/ui";
 import { ApiError, issuesApi, projectsApi, workspacesApi } from "@/lib/api";
 import { formatDate } from "@/lib/format";
+import { createProjectSocket } from "@/lib/realtime";
 import {
   ISSUE_PRIORITIES,
   ISSUE_STATUSES,
@@ -41,6 +42,10 @@ import type {
 } from "@/lib/types";
 
 const PAGE_SIZE = 20;
+const BOARD_LIMIT = 100;
+
+type ProjectView = "list" | "board";
+type LiveStatus = "connecting" | "live" | "offline";
 
 type AppliedFilters = {
   status?: IssueStatus;
@@ -70,6 +75,11 @@ export default function ProjectIssuesPage() {
   const [issuesError, setIssuesError] = useState<string | null>(null);
   const [issuesReloadKey, setIssuesReloadKey] = useState(0);
   const [applied, setApplied] = useState<AppliedFilters>({});
+
+  const [view, setView] = useState<ProjectView>("list");
+  const [liveStatus, setLiveStatus] = useState<LiveStatus>("connecting");
+  const [draggedIssueId, setDraggedIssueId] = useState<string | null>(null);
+  const [boardError, setBoardError] = useState<string | null>(null);
 
   const [filterStatus, setFilterStatus] = useState<"" | IssueStatus>("");
   const [filterPriority, setFilterPriority] = useState<"" | IssuePriority>("");
@@ -145,8 +155,8 @@ export default function ProjectIssuesPage() {
         type: applied.type,
         assigneeId: applied.assigneeId,
         q: applied.q,
-        take: PAGE_SIZE,
-        skip,
+        take: view === "board" ? BOARD_LIMIT : PAGE_SIZE,
+        skip: view === "board" ? 0 : skip,
       })
       .then((result) => {
         if (!active) return;
@@ -178,7 +188,61 @@ export default function ProjectIssuesPage() {
     applied.type,
     applied.assigneeId,
     applied.q,
+    view,
   ]);
+
+  useEffect(() => {
+    const socket = createProjectSocket();
+
+    socket.on("connect", () => {
+      setLiveStatus("live");
+      socket.emit("project:join", { workspaceId, projectId });
+    });
+
+    socket.on("disconnect", () => {
+      setLiveStatus("offline");
+    });
+
+    socket.on("connect_error", () => {
+      setLiveStatus("offline");
+    });
+
+    socket.on("issue:created", (payload: { projectId: string }) => {
+      if (payload.projectId === projectId) {
+        setIssuesReloadKey((value) => value + 1);
+      }
+    });
+
+    socket.on(
+      "issue:updated",
+      (payload: { projectId: string; issue: Issue }) => {
+        if (payload.projectId !== projectId) return;
+        setIssues((items) =>
+          items.map((item) =>
+            item.id === payload.issue.id ? payload.issue : item,
+          ),
+        );
+      },
+    );
+
+    socket.on(
+      "issue:deleted",
+      (payload: { projectId: string; issueId: string }) => {
+        if (payload.projectId !== projectId) return;
+        setIssues((items) =>
+          items.filter((item) => item.id !== payload.issueId),
+        );
+        setTotal((value) => Math.max(0, value - 1));
+      },
+    );
+
+    socket.connect();
+
+    return () => {
+      socket.removeAllListeners();
+      socket.disconnect();
+    };
+  }, [workspaceId, projectId]);
 
   function refreshIssues() {
     setIssuesLoading(true);
@@ -212,6 +276,53 @@ export default function ProjectIssuesPage() {
   function goToPage(nextSkip: number) {
     setIssuesLoading(true);
     setSkip(nextSkip);
+  }
+
+  function switchView(next: ProjectView) {
+    if (next === view) return;
+    setIssuesLoading(true);
+    setSkip(0);
+    setBoardError(null);
+    setView(next);
+  }
+
+  async function moveIssue(issue: Issue, status: IssueStatus) {
+    if (issue.status === status) return;
+
+    const previousStatus = issue.status;
+    setBoardError(null);
+    setIssues((items) =>
+      items.map((item) => (item.id === issue.id ? { ...item, status } : item)),
+    );
+
+    try {
+      const updated = await issuesApi.update(
+        workspaceId,
+        projectId,
+        issue.id,
+        { status },
+      );
+      setIssues((items) =>
+        items.map((item) => (item.id === updated.id ? updated : item)),
+      );
+    } catch (err) {
+      setIssues((items) =>
+        items.map((item) =>
+          item.id === issue.id ? { ...item, status: previousStatus } : item,
+        ),
+      );
+      setBoardError(
+        err instanceof ApiError ? err.message : "Failed to move issue",
+      );
+    }
+  }
+
+  function handleDrop(status: IssueStatus) {
+    const issue = issues.find((item) => item.id === draggedIssueId);
+    setDraggedIssueId(null);
+    if (issue) {
+      void moveIssue(issue, status);
+    }
   }
 
   function openCreate() {
@@ -385,12 +496,55 @@ export default function ProjectIssuesPage() {
                 <p className="mt-2 max-w-2xl whitespace-pre-line text-sm text-zinc-600">
                   {project.description || "No description"}
                 </p>
-                <p className="mt-2 text-xs text-zinc-400">
-                  {total} issue{total === 1 ? "" : "s"}
-                  {workspace ? ` · ${workspace.name}` : ""}
+                <p className="mt-2 flex flex-wrap items-center gap-2 text-xs text-zinc-400">
+                  <span>
+                    {total} issue{total === 1 ? "" : "s"}
+                    {workspace ? ` · ${workspace.name}` : ""}
+                  </span>
+                  <span
+                    className="inline-flex items-center gap-1.5"
+                    title={
+                      liveStatus === "live"
+                        ? "Real-time updates connected"
+                        : "Real-time updates unavailable"
+                    }
+                  >
+                    <span
+                      className={
+                        liveStatus === "live"
+                          ? "h-2 w-2 rounded-full bg-green-500"
+                          : liveStatus === "connecting"
+                            ? "h-2 w-2 rounded-full bg-amber-400"
+                            : "h-2 w-2 rounded-full bg-zinc-300"
+                      }
+                    />
+                    {liveStatus === "live"
+                      ? "Live"
+                      : liveStatus === "connecting"
+                        ? "Connecting"
+                        : "Offline"}
+                  </span>
                 </p>
               </div>
-              <Button onClick={openCreate}>New issue</Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex rounded-md border border-zinc-300 bg-white p-0.5">
+                  <Button
+                    size="sm"
+                    variant={view === "list" ? "secondary" : "ghost"}
+                    onClick={() => switchView("list")}
+                  >
+                    List
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant={view === "board" ? "secondary" : "ghost"}
+                    onClick={() => switchView("board")}
+                  >
+                    Board
+                  </Button>
+                </div>
+                <Button onClick={openCreate}>New issue</Button>
+              </div>
             </div>
           </Card>
 
@@ -497,7 +651,9 @@ export default function ProjectIssuesPage() {
           </Card>
 
           {issuesLoading ? (
-            <Spinner label="Loading issues..." />
+            <Spinner
+              label={view === "board" ? "Loading board..." : "Loading issues..."}
+            />
           ) : issuesError ? (
             <Card className="flex flex-col items-start gap-3 p-5">
               <ErrorText>{issuesError}</ErrorText>
@@ -509,6 +665,98 @@ export default function ProjectIssuesPage() {
                 Try again
               </Button>
             </Card>
+          ) : view === "board" ? (
+            <>
+              {boardError ? <ErrorText>{boardError}</ErrorText> : null}
+              <div className="flex gap-3 overflow-x-auto pb-2">
+                {ISSUE_STATUSES.map((status) => {
+                  const columnIssues = issues.filter(
+                    (issue) => issue.status === status,
+                  );
+
+                  return (
+                    <div
+                      key={status}
+                      onDragOver={(event) => event.preventDefault()}
+                      onDrop={(event) => {
+                        event.preventDefault();
+                        handleDrop(status);
+                      }}
+                      className="flex min-h-[18rem] w-64 shrink-0 flex-col rounded-lg border border-zinc-200 bg-zinc-50 p-2"
+                    >
+                      <div className="flex items-center justify-between px-1 py-1">
+                        <span className="text-xs font-semibold uppercase tracking-wide text-zinc-500">
+                          {issueStatusLabels[status]}
+                        </span>
+                        <span className="text-xs text-zinc-400">
+                          {columnIssues.length}
+                        </span>
+                      </div>
+                      <ul className="mt-1 flex-1 space-y-2">
+                        {columnIssues.map((issue) => (
+                          <li
+                            key={issue.id}
+                            draggable
+                            onDragStart={(event) => {
+                              setDraggedIssueId(issue.id);
+                              event.dataTransfer.setData(
+                                "text/plain",
+                                issue.id,
+                              );
+                              event.dataTransfer.effectAllowed = "move";
+                            }}
+                            onDragEnd={() => setDraggedIssueId(null)}
+                          >
+                            <div
+                              className={`cursor-grab rounded-md border border-zinc-200 bg-white p-3 shadow-sm transition active:cursor-grabbing ${
+                                draggedIssueId === issue.id ? "opacity-50" : ""
+                              }`}
+                            >
+                              <button
+                                type="button"
+                                onClick={() => openIssue(issue)}
+                                className="block w-full text-left"
+                              >
+                                <span className="font-mono text-[11px] text-zinc-500">
+                                  {projectKey}-{issue.number}
+                                </span>
+                                <p className="mt-1 text-sm font-medium text-zinc-900">
+                                  {issue.title}
+                                </p>
+                                <div className="mt-2 flex flex-wrap gap-1">
+                                  <Badge tone={issueTypeTones[issue.type]}>
+                                    {issueTypeLabels[issue.type]}
+                                  </Badge>
+                                  <Badge
+                                    tone={issuePriorityTones[issue.priority]}
+                                  >
+                                    {issuePriorityLabels[issue.priority]}
+                                  </Badge>
+                                </div>
+                                <p className="mt-2 truncate text-[11px] text-zinc-400">
+                                  {issue.assignee?.email ?? "Unassigned"}
+                                </p>
+                              </button>
+                            </div>
+                          </li>
+                        ))}
+                        {columnIssues.length === 0 ? (
+                          <li className="rounded-md border border-dashed border-zinc-300 px-2 py-6 text-center text-xs text-zinc-400">
+                            No issues
+                          </li>
+                        ) : null}
+                      </ul>
+                    </div>
+                  );
+                })}
+              </div>
+              {total > issues.length ? (
+                <p className="text-sm text-zinc-500">
+                  Showing the first {issues.length} of {total} issues. Narrow
+                  the filters to see more.
+                </p>
+              ) : null}
+            </>
           ) : issues.length === 0 ? (
             <EmptyState
               title={hasFilters ? "No issues match these filters" : "No issues yet"}
@@ -573,7 +821,7 @@ export default function ProjectIssuesPage() {
             </Card>
           )}
 
-          {total > 0 ? (
+          {view === "list" && total > 0 ? (
             <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-zinc-500">
               <span>
                 Showing {skip + 1}–{skip + issues.length} of {total}

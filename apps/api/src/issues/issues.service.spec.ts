@@ -1,7 +1,12 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { IssuePriority, IssueStatus, IssueType } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { IssuesService } from './issues.service';
+
+jest.mock('@nestjs/jwt', () => ({
+  JwtService: class JwtService {},
+}));
 
 const prismaMock = {
   project: {
@@ -20,6 +25,12 @@ const prismaMock = {
     delete: jest.fn(),
   },
   $transaction: jest.fn(),
+};
+
+const realtimeMock = {
+  emitIssueCreated: jest.fn(),
+  emitIssueUpdated: jest.fn(),
+  emitIssueDeleted: jest.fn(),
 };
 
 const createdAt = new Date('2026-01-01T00:00:00.000Z');
@@ -49,7 +60,10 @@ describe('IssuesService', () => {
       async (callback: (tx: unknown) => unknown) => callback(prismaMock),
     );
     prismaMock.project.findFirst.mockResolvedValue({ id: 'proj_1' });
-    service = new IssuesService(prismaMock as unknown as PrismaService);
+    service = new IssuesService(
+      prismaMock as unknown as PrismaService,
+      realtimeMock as unknown as RealtimeGateway,
+    );
   });
 
   describe('create', () => {
@@ -84,6 +98,10 @@ describe('IssuesService', () => {
         },
       });
       expect(result).toBe(issueRecord);
+      expect(realtimeMock.emitIssueCreated).toHaveBeenCalledWith(
+        'proj_1',
+        issueRecord,
+      );
     });
 
     it('rejects an assignee who is not a workspace member', async () => {
@@ -231,10 +249,24 @@ describe('IssuesService', () => {
 
       expect(prismaMock.issue.update).not.toHaveBeenCalled();
     });
+
+    it('emits an update event after saving', async () => {
+      prismaMock.issue.findFirst.mockResolvedValue(issueRecord);
+      prismaMock.issue.update.mockResolvedValue(issueRecord);
+
+      await service.update('ws_1', 'proj_1', 'issue_1', {
+        status: IssueStatus.DONE,
+      });
+
+      expect(realtimeMock.emitIssueUpdated).toHaveBeenCalledWith(
+        'proj_1',
+        issueRecord,
+      );
+    });
   });
 
   describe('remove', () => {
-    it('deletes the scoped issue', async () => {
+    it('deletes the scoped issue and emits a delete event', async () => {
       prismaMock.issue.findFirst.mockResolvedValue(issueRecord);
 
       await service.remove('ws_1', 'proj_1', 'issue_1');
@@ -242,6 +274,10 @@ describe('IssuesService', () => {
       expect(prismaMock.issue.delete).toHaveBeenCalledWith({
         where: { id: 'issue_1' },
       });
+      expect(realtimeMock.emitIssueDeleted).toHaveBeenCalledWith(
+        'proj_1',
+        'issue_1',
+      );
     });
   });
 });

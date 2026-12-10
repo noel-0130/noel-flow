@@ -10,6 +10,7 @@ import {
   Prisma,
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { CreateIssueDto } from './dto/create-issue.dto';
 import { ListIssuesQueryDto } from './dto/list-issues-query.dto';
 import { UpdateIssueDto } from './dto/update-issue.dto';
@@ -21,7 +22,10 @@ const ISSUE_INCLUDE = {
 
 @Injectable()
 export class IssuesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly realtime: RealtimeGateway,
+  ) {}
 
   async create(
     workspaceId: string,
@@ -35,7 +39,7 @@ export class IssuesService {
       await this.assertAssigneeIsMember(workspaceId, dto.assigneeId);
     }
 
-    return this.prisma.$transaction(async (tx) => {
+    const issue = await this.prisma.$transaction(async (tx) => {
       const project = await tx.project.update({
         where: { id: projectId },
         data: { issueCounter: { increment: 1 } },
@@ -57,6 +61,9 @@ export class IssuesService {
         include: ISSUE_INCLUDE,
       });
     });
+
+    this.realtime.emitIssueCreated(projectId, issue);
+    return issue;
   }
 
   async list(
@@ -134,11 +141,14 @@ export class IssuesService {
           : { connect: { id: dto.assigneeId } };
     }
 
-    return this.prisma.issue.update({
+    const updated = await this.prisma.issue.update({
       where: { id: issue.id },
       data,
       include: ISSUE_INCLUDE,
     });
+
+    this.realtime.emitIssueUpdated(projectId, updated);
+    return updated;
   }
 
   async remove(
@@ -148,6 +158,7 @@ export class IssuesService {
   ): Promise<void> {
     const issue = await this.getById(workspaceId, projectId, issueId);
     await this.prisma.issue.delete({ where: { id: issue.id } });
+    this.realtime.emitIssueDeleted(projectId, issue.id);
   }
 
   private async getProjectOrThrow(workspaceId: string, projectId: string) {
