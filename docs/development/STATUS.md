@@ -2,12 +2,12 @@
 
 ## Project
 - **Name:** DevFlow
-- **Phase:** Phase 6 — Issue tracking (backend complete; web UI next)
+- **Phase:** Phase 6 — Issue tracking (complete)
 - **Last updated:** 2026-12-10
 
 ## Current Implementation Status
-- **Implemented:** Repo/docs foundation; monorepo baseline (pnpm/turbo/shared configs); minimal `apps/web` (Next.js + TS + Tailwind) and `apps/api` (NestJS + TS) initialized; basic health-check communication (`GET /health` + web status fetch); Prisma foundation in `apps/api` (Prisma schema datasource/generator, `PrismaModule/PrismaService`, env placeholder/scripts); auth (`User` model with global `Role`, register/login/refresh/logout/me endpoints, JWT access tokens, rotating hashed refresh tokens with revocation, bcrypt hashing, `@Roles`/`RolesGuard`, DTO validation, global `ValidationPipe`); workspaces/projects backend (`Workspace`, `WorkspaceMember` with `WorkspaceRole`, `Project` models; workspace CRUD + members, nested project CRUD, membership + role authorization; workspace member management: add existing user by email, change member role, remove member, with OWNER/ADMIN rules); issue tracking backend (`Issue` model with `IssueStatus`/`IssuePriority`/`IssueType`, per-project atomic numbering via `Project.issueCounter`, nested issue CRUD under projects, filters/search/pagination, assignee membership validation, reporter tracking, OWNER/ADMIN issue deletion). Migrations `init_user`, `auth_refresh_tokens`, `workspaces_projects`, `issues` applied to the dev database (Render Postgres); auth, workspace/project, member-management, and issue flows smoke-tested. Web UI (`apps/web`): login/register with client auth provider and token auto-refresh, protected app shell, workspaces list/create/detail, project create/edit/delete, member list/add/role-change/remove, and workspace rename/delete — all with loading/empty/error states.
-- **Not implemented:** Email-based invites/pending invitations, ownership transfer, issue web UI, boards/collaboration, password reset/email verification, realtime gateways, background jobs, CI, Docker runtime.
+- **Implemented:** Repo/docs foundation; monorepo baseline (pnpm/turbo/shared configs); minimal `apps/web` (Next.js + TS + Tailwind) and `apps/api` (NestJS + TS) initialized; basic health-check communication (`GET /health` + web status fetch); Prisma foundation in `apps/api` (Prisma schema datasource/generator, `PrismaModule/PrismaService`, env placeholder/scripts); auth (`User` model with global `Role`, register/login/refresh/logout/me endpoints, JWT access tokens, rotating hashed refresh tokens with revocation, bcrypt hashing, `@Roles`/`RolesGuard`, DTO validation, global `ValidationPipe`); workspaces/projects backend (`Workspace`, `WorkspaceMember` with `WorkspaceRole`, `Project` models; workspace CRUD + members, nested project CRUD, membership + role authorization; workspace member management: add existing user by email, change member role, remove member, with OWNER/ADMIN rules); issue tracking backend (`Issue` model with `IssueStatus`/`IssuePriority`/`IssueType`, per-project atomic numbering via `Project.issueCounter`, nested issue CRUD under projects, filters/search/pagination, assignee membership validation, reporter tracking, OWNER/ADMIN issue deletion). Migrations `init_user`, `auth_refresh_tokens`, `workspaces_projects`, `issues` applied to the dev database (Render Postgres); auth, workspace/project, member-management, and issue flows smoke-tested. Web UI (`apps/web`): login/register with client auth provider and token auto-refresh, protected app shell, workspaces list/create/detail, project create/edit/delete, member list/add/role-change/remove, workspace rename/delete, and a project issue page (list with status/priority/type/assignee/search filters + pagination, create/edit modals, role-gated delete) — all with loading/empty/error states.
+- **Not implemented:** Email-based invites/pending invitations, ownership transfer, Kanban boards, collaboration (comments/activity/notifications), password reset/email verification, realtime gateways, background jobs, CI, Docker runtime.
 
 ## Completed Tasks
 - [x] Inspect existing repository state and preserve existing files.
@@ -51,13 +51,16 @@
 - [x] Validate assignee is a workspace member on create/update; issue lookups scoped to their project (cross-project 404).
 - [x] Add `IssuesService` unit tests; 62/62 API tests pass; typecheck/build pass.
 - [x] Smoke test issues (numbering, defaults, filters, pagination, assignee rules, project scoping, member 403 on delete, owner delete 204); test data removed.
+- [x] Add typed web issue client (`Issue*` types, `issuesApi` list/create/update/remove, `projectsApi.get`).
+- [x] Add project issue page (`/workspaces/:id/projects/:id`): issue list with status/priority/type/assignee/search filters and pagination, create/edit modals, assignee selection, OWNER/ADMIN delete confirmation, and loading/empty/error states; linked from project cards.
+- [x] Verify web issue UI: `lint`, `typecheck`, and `next build --webpack` pass (new route generated); route and dev smoke checks pass.
 
 ## Pending Tasks (planned roadmap)
 - [ ] Phase 2 follow-up: decide default web build bundler (`next build --webpack` verified; Turbopack build hit OS symlink error in this environment).
 - [x] Phase 3 follow-up: set real `DATABASE_URL` (user-managed) and apply the initial `init_user` Prisma migration.
 - [x] Phase 4: Authentication and authorization (core: register/login/refresh/logout/me, rotating refresh tokens, global roles + guard).
 - [x] Phase 5: Workspace and project management (backend + web UI: auth, workspaces, projects, members, settings).
-- [ ] Phase 6: Issue tracking (backend complete; issue web UI pending).
+- [x] Phase 6: Issue tracking (backend + project issue web UI).
 - [ ] Phase 7: Kanban and real-time updates.
 - [ ] Phase 8: Collaboration (comments/activity/notifications).
 - [ ] Phase 9: Testing and monitoring (Jest/Playwright/Sentry).
@@ -74,7 +77,7 @@
 - Prisma pinned to stable v6 in `apps/api`; migrations must be reviewed/approved before applying. Applied migrations via `migrate diff` + `migrate deploy` (no shadow DB required on managed Postgres).
 
 ## Known Limitations
-- Issue tracking backend is implemented; issue web UI, boards, and collaboration are not implemented yet.
+- Issue tracking (backend + project issue page) is implemented; Kanban boards and collaboration are not implemented yet.
 - The workspace settings UI renames by name only; slug editing is API-only.
 - Workspace roles are `OWNER`/`ADMIN`/`MEMBER`; global `USER`/`ADMIN` remains for account-level authorization.
 - Adding a member requires an existing account (email lookup); there are no pending invitations, email delivery, or ownership transfer yet.
@@ -82,10 +85,10 @@
 - No password reset/email verification; refresh-token reuse detection is a basic reject (no session-wide revocation).
 - Tests cover service and guard unit logic; controller integration and e2e flows are not yet automated (manually smoke-tested).
 - `@nestjs/jwt` v12 is ESM-only; Jest 29 cannot load it directly, so unit tests mock `@nestjs/jwt` (runtime unaffected).
-- `next build` (Turbopack) failed in this environment with `Invalid symlink: Invalid argument (os error 22)`; `next build --webpack` passed.
-- In this sandbox, `next start` needs `--hostname 127.0.0.1` (otherwise `os.networkInterfaces` fails with errno 13); dev/build are unaffected.
+- Turbopack fails in this environment with `Invalid symlink: Invalid argument (os error 22)`; use `--webpack` for both `next build` and `next dev`.
+- In this sandbox, `next start`/`next dev` need `--hostname 127.0.0.1` (otherwise `os.networkInterfaces` fails with errno 13).
 - No CI configured yet.
 - API lint script exists but ESLint config is not set up yet for `apps/api`.
 
 ## Next Recommended Task
-- Add the Phase 6 issue web UI (project issue list with filters, create/edit issue, assignee selection, delete for OWNER/ADMIN) against the new issue API.
+- Start Phase 7: Kanban boards and real-time updates (board columns by issue status, drag-and-drop moves, and Socket.IO-scoped issue events).

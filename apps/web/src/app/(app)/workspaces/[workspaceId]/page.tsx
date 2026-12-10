@@ -445,7 +445,16 @@ export default function WorkspaceDetailPage() {
                             Created {formatDate(project.createdAt)}
                           </p>
                         </div>
-                        <div className="flex gap-2">
+                        <div className="flex flex-wrap gap-2">
+                          <Link
+                            href={`/workspaces/${workspaceId}/projects/${project.id}`}
+                            className={buttonClass({
+                              variant: "secondary",
+                              size: "sm",
+                            })}
+                          >
+                            Issues
+                          </Link>
                           <Button
                             variant="secondary"
                             size="sm"

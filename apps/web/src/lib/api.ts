@@ -1,6 +1,11 @@
 import { tokenStore } from "./tokens";
 import type {
   AuthResult,
+  Issue,
+  IssueListResult,
+  IssuePriority,
+  IssueStatus,
+  IssueType,
   Project,
   User,
   Workspace,
@@ -170,6 +175,8 @@ export const workspacesApi = {
 export const projectsApi = {
   list: (workspaceId: string) =>
     apiFetch<Project[]>(`/workspaces/${workspaceId}/projects`),
+  get: (workspaceId: string, projectId: string) =>
+    apiFetch<Project>(`/workspaces/${workspaceId}/projects/${projectId}`),
   create: (
     workspaceId: string,
     body: { name: string; key: string; description?: string },
@@ -191,4 +198,80 @@ export const projectsApi = {
     apiFetch<void>(`/workspaces/${workspaceId}/projects/${projectId}`, {
       method: "DELETE",
     }),
+};
+
+export type IssueListQuery = {
+  status?: IssueStatus;
+  priority?: IssuePriority;
+  type?: IssueType;
+  assigneeId?: string;
+  q?: string;
+  take?: number;
+  skip?: number;
+};
+
+export type CreateIssuePayload = {
+  title: string;
+  description?: string;
+  status?: IssueStatus;
+  priority?: IssuePriority;
+  type?: IssueType;
+  assigneeId?: string;
+};
+
+export type UpdateIssuePayload = {
+  title?: string;
+  description?: string;
+  status?: IssueStatus;
+  priority?: IssuePriority;
+  type?: IssueType;
+  assigneeId?: string | null;
+};
+
+function issueQueryString(query: IssueListQuery): string {
+  const params = new URLSearchParams();
+
+  if (query.status) params.set("status", query.status);
+  if (query.priority) params.set("priority", query.priority);
+  if (query.type) params.set("type", query.type);
+  if (query.assigneeId) params.set("assigneeId", query.assigneeId);
+  if (query.q) params.set("q", query.q);
+  if (query.take !== undefined) params.set("take", String(query.take));
+  if (query.skip !== undefined) params.set("skip", String(query.skip));
+
+  const value = params.toString();
+  return value ? `?${value}` : "";
+}
+
+export const issuesApi = {
+  list: (
+    workspaceId: string,
+    projectId: string,
+    query: IssueListQuery = {},
+  ) =>
+    apiFetch<IssueListResult>(
+      `/workspaces/${workspaceId}/projects/${projectId}/issues${issueQueryString(
+        query,
+      )}`,
+    ),
+  create: (workspaceId: string, projectId: string, body: CreateIssuePayload) =>
+    apiFetch<Issue>(`/workspaces/${workspaceId}/projects/${projectId}/issues`, {
+      method: "POST",
+      body,
+    }),
+  update: (
+    workspaceId: string,
+    projectId: string,
+    issueId: string,
+    body: UpdateIssuePayload,
+  ) =>
+    apiFetch<Issue>(
+      `/workspaces/${workspaceId}/projects/${projectId}/issues/${issueId}`,
+      { method: "PATCH", body },
+    ),
+  remove: (workspaceId: string, projectId: string, issueId: string) =>
+    apiFetch<void>(
+      `/workspaces/${workspaceId}/projects/${projectId}/issues/${issueId}`,
+      { method: "DELETE" },
+    ),
 };

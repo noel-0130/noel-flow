@@ -1,0 +1,902 @@
+"use client";
+
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useEffect, useState, type FormEvent } from "react";
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  ErrorText,
+  Input,
+  Label,
+  Modal,
+  Select,
+  Spinner,
+  Textarea,
+} from "@/components/ui";
+import { ApiError, issuesApi, projectsApi, workspacesApi } from "@/lib/api";
+import { formatDate } from "@/lib/format";
+import {
+  ISSUE_PRIORITIES,
+  ISSUE_STATUSES,
+  ISSUE_TYPES,
+  issuePriorityLabels,
+  issuePriorityTones,
+  issueStatusLabels,
+  issueStatusTones,
+  issueTypeLabels,
+  issueTypeTones,
+} from "@/lib/issues";
+import type {
+  Issue,
+  IssuePriority,
+  IssueStatus,
+  IssueType,
+  Project,
+  Workspace,
+  WorkspaceMember,
+  WorkspaceRole,
+} from "@/lib/types";
+
+const PAGE_SIZE = 20;
+
+type AppliedFilters = {
+  status?: IssueStatus;
+  priority?: IssuePriority;
+  type?: IssueType;
+  assigneeId?: string;
+  q?: string;
+};
+
+export default function ProjectIssuesPage() {
+  const params = useParams<{ workspaceId: string; projectId: string }>();
+  const workspaceId = params.workspaceId;
+  const projectId = params.projectId;
+
+  const [project, setProject] = useState<Project | null>(null);
+  const [workspace, setWorkspace] = useState<Workspace | null>(null);
+  const [members, setMembers] = useState<WorkspaceMember[]>([]);
+  const [role, setRole] = useState<WorkspaceRole | null>(null);
+  const [metaLoading, setMetaLoading] = useState(true);
+  const [metaError, setMetaError] = useState<string | null>(null);
+  const [metaReloadKey, setMetaReloadKey] = useState(0);
+
+  const [issues, setIssues] = useState<Issue[]>([]);
+  const [total, setTotal] = useState(0);
+  const [skip, setSkip] = useState(0);
+  const [issuesLoading, setIssuesLoading] = useState(true);
+  const [issuesError, setIssuesError] = useState<string | null>(null);
+  const [issuesReloadKey, setIssuesReloadKey] = useState(0);
+  const [applied, setApplied] = useState<AppliedFilters>({});
+
+  const [filterStatus, setFilterStatus] = useState<"" | IssueStatus>("");
+  const [filterPriority, setFilterPriority] = useState<"" | IssuePriority>("");
+  const [filterType, setFilterType] = useState<"" | IssueType>("");
+  const [filterAssignee, setFilterAssignee] = useState("");
+  const [filterQuery, setFilterQuery] = useState("");
+
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createTitle, setCreateTitle] = useState("");
+  const [createDescription, setCreateDescription] = useState("");
+  const [createStatus, setCreateStatus] = useState<IssueStatus>("BACKLOG");
+  const [createPriority, setCreatePriority] = useState<IssuePriority>("MEDIUM");
+  const [createType, setCreateType] = useState<IssueType>("TASK");
+  const [createAssignee, setCreateAssignee] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+
+  const [selected, setSelected] = useState<Issue | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editDescription, setEditDescription] = useState("");
+  const [editStatus, setEditStatus] = useState<IssueStatus>("BACKLOG");
+  const [editPriority, setEditPriority] = useState<IssuePriority>("MEDIUM");
+  const [editType, setEditType] = useState<IssueType>("TASK");
+  const [editAssignee, setEditAssignee] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
+
+  const [deleteTarget, setDeleteTarget] = useState<Issue | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+
+    Promise.all([
+      projectsApi.get(workspaceId, projectId),
+      workspacesApi.get(workspaceId),
+      workspacesApi.listMembers(workspaceId),
+      workspacesApi.list(),
+    ])
+      .then(([projectData, workspaceData, memberList, allWorkspaces]) => {
+        if (!active) return;
+        setProject(projectData);
+        setWorkspace(workspaceData);
+        setMembers(memberList);
+        setRole(
+          allWorkspaces.find((item) => item.id === workspaceId)?.role ?? null,
+        );
+      })
+      .catch((err) => {
+        if (active) {
+          setMetaError(
+            err instanceof ApiError ? err.message : "Failed to load project",
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setMetaLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [workspaceId, projectId, metaReloadKey]);
+
+  useEffect(() => {
+    let active = true;
+
+    issuesApi
+      .list(workspaceId, projectId, {
+        status: applied.status,
+        priority: applied.priority,
+        type: applied.type,
+        assigneeId: applied.assigneeId,
+        q: applied.q,
+        take: PAGE_SIZE,
+        skip,
+      })
+      .then((result) => {
+        if (!active) return;
+        setIssues(result.items);
+        setTotal(result.total);
+        setIssuesError(null);
+      })
+      .catch((err) => {
+        if (active) {
+          setIssuesError(
+            err instanceof ApiError ? err.message : "Failed to load issues",
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setIssuesLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [
+    workspaceId,
+    projectId,
+    issuesReloadKey,
+    skip,
+    applied.status,
+    applied.priority,
+    applied.type,
+    applied.assigneeId,
+    applied.q,
+  ]);
+
+  function refreshIssues() {
+    setIssuesLoading(true);
+    setIssuesReloadKey((value) => value + 1);
+  }
+
+  function handleApplyFilters(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setApplied({
+      status: filterStatus || undefined,
+      priority: filterPriority || undefined,
+      type: filterType || undefined,
+      assigneeId: filterAssignee || undefined,
+      q: filterQuery.trim() || undefined,
+    });
+    setSkip(0);
+    refreshIssues();
+  }
+
+  function handleResetFilters() {
+    setFilterStatus("");
+    setFilterPriority("");
+    setFilterType("");
+    setFilterAssignee("");
+    setFilterQuery("");
+    setApplied({});
+    setSkip(0);
+    refreshIssues();
+  }
+
+  function goToPage(nextSkip: number) {
+    setIssuesLoading(true);
+    setSkip(nextSkip);
+  }
+
+  function openCreate() {
+    setCreateTitle("");
+    setCreateDescription("");
+    setCreateStatus("BACKLOG");
+    setCreatePriority("MEDIUM");
+    setCreateType("TASK");
+    setCreateAssignee("");
+    setCreateError(null);
+    setCreateOpen(true);
+  }
+
+  async function handleCreateIssue(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const title = createTitle.trim();
+
+    if (!title) {
+      setCreateError("Title is required");
+      return;
+    }
+
+    setCreating(true);
+    setCreateError(null);
+
+    try {
+      await issuesApi.create(workspaceId, projectId, {
+        title,
+        description: createDescription.trim() || undefined,
+        status: createStatus,
+        priority: createPriority,
+        type: createType,
+        assigneeId: createAssignee || undefined,
+      });
+      setCreateOpen(false);
+      refreshIssues();
+    } catch (err) {
+      setCreateError(
+        err instanceof ApiError ? err.message : "Failed to create issue",
+      );
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  function openIssue(issue: Issue) {
+    setSelected(issue);
+    setEditTitle(issue.title);
+    setEditDescription(issue.description ?? "");
+    setEditStatus(issue.status);
+    setEditPriority(issue.priority);
+    setEditType(issue.type);
+    setEditAssignee(issue.assigneeId ?? "");
+    setEditError(null);
+  }
+
+  async function handleUpdateIssue(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selected) return;
+
+    const title = editTitle.trim();
+    if (!title) {
+      setEditError("Title is required");
+      return;
+    }
+
+    setSaving(true);
+    setEditError(null);
+
+    try {
+      await issuesApi.update(workspaceId, projectId, selected.id, {
+        title,
+        description: editDescription.trim(),
+        status: editStatus,
+        priority: editPriority,
+        type: editType,
+        assigneeId: editAssignee || null,
+      });
+      setSelected(null);
+      refreshIssues();
+    } catch (err) {
+      setEditError(
+        err instanceof ApiError ? err.message : "Failed to update issue",
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function openDelete(issue: Issue) {
+    setDeleteTarget(issue);
+    setDeleteError(null);
+  }
+
+  async function handleDeleteIssue() {
+    if (!deleteTarget) return;
+
+    setDeleting(true);
+    setDeleteError(null);
+
+    try {
+      await issuesApi.remove(workspaceId, projectId, deleteTarget.id);
+      setDeleteTarget(null);
+      if (issues.length === 1 && skip > 0) {
+        setSkip(Math.max(0, skip - PAGE_SIZE));
+      }
+      refreshIssues();
+    } catch (err) {
+      setDeleteError(
+        err instanceof ApiError ? err.message : "Failed to delete issue",
+      );
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  const canDelete = role === "OWNER" || role === "ADMIN";
+  const hasFilters = Boolean(
+    applied.status ||
+      applied.priority ||
+      applied.type ||
+      applied.assigneeId ||
+      applied.q,
+  );
+  const projectKey = project?.key ?? "";
+
+  return (
+    <div className="space-y-6">
+      <Link
+        href={`/workspaces/${workspaceId}`}
+        className="inline-flex items-center text-sm text-zinc-500 transition hover:text-zinc-800"
+      >
+        Back to workspace
+      </Link>
+
+      {metaLoading ? (
+        <Spinner label="Loading project..." />
+      ) : metaError ? (
+        <Card className="flex flex-col items-start gap-3 p-5">
+          <ErrorText>{metaError}</ErrorText>
+          <div className="flex gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setMetaLoading(true);
+                setMetaError(null);
+                setMetaReloadKey((value) => value + 1);
+              }}
+            >
+              Try again
+            </Button>
+            <Link href={`/workspaces/${workspaceId}`}>
+              <Button variant="ghost" size="sm">
+                Back to workspace
+              </Button>
+            </Link>
+          </div>
+        </Card>
+      ) : project ? (
+        <>
+          <Card className="p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <Badge tone="blue">{project.key}</Badge>
+                  <h1 className="truncate text-2xl font-semibold tracking-tight">
+                    {project.name}
+                  </h1>
+                </div>
+                <p className="mt-2 max-w-2xl whitespace-pre-line text-sm text-zinc-600">
+                  {project.description || "No description"}
+                </p>
+                <p className="mt-2 text-xs text-zinc-400">
+                  {total} issue{total === 1 ? "" : "s"}
+                  {workspace ? ` · ${workspace.name}` : ""}
+                </p>
+              </div>
+              <Button onClick={openCreate}>New issue</Button>
+            </div>
+          </Card>
+
+          <Card className="p-4">
+            <form className="space-y-3" onSubmit={handleApplyFilters}>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                <div className="space-y-1.5">
+                  <Label htmlFor="filter-status">Status</Label>
+                  <Select
+                    id="filter-status"
+                    className="w-full"
+                    value={filterStatus}
+                    onChange={(event) =>
+                      setFilterStatus(event.target.value as "" | IssueStatus)
+                    }
+                  >
+                    <option value="">All statuses</option>
+                    {ISSUE_STATUSES.map((status) => (
+                      <option key={status} value={status}>
+                        {issueStatusLabels[status]}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="filter-priority">Priority</Label>
+                  <Select
+                    id="filter-priority"
+                    className="w-full"
+                    value={filterPriority}
+                    onChange={(event) =>
+                      setFilterPriority(
+                        event.target.value as "" | IssuePriority,
+                      )
+                    }
+                  >
+                    <option value="">All priorities</option>
+                    {ISSUE_PRIORITIES.map((priority) => (
+                      <option key={priority} value={priority}>
+                        {issuePriorityLabels[priority]}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="filter-type">Type</Label>
+                  <Select
+                    id="filter-type"
+                    className="w-full"
+                    value={filterType}
+                    onChange={(event) =>
+                      setFilterType(event.target.value as "" | IssueType)
+                    }
+                  >
+                    <option value="">All types</option>
+                    {ISSUE_TYPES.map((type) => (
+                      <option key={type} value={type}>
+                        {issueTypeLabels[type]}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="filter-assignee">Assignee</Label>
+                  <Select
+                    id="filter-assignee"
+                    className="w-full"
+                    value={filterAssignee}
+                    onChange={(event) => setFilterAssignee(event.target.value)}
+                  >
+                    <option value="">All assignees</option>
+                    {members.map((member) => (
+                      <option key={member.user.id} value={member.user.id}>
+                        {member.user.email}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="filter-query">Search title</Label>
+                  <Input
+                    id="filter-query"
+                    maxLength={100}
+                    placeholder="Search issues..."
+                    value={filterQuery}
+                    onChange={(event) => setFilterQuery(event.target.value)}
+                  />
+                </div>
+              </div>
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleResetFilters}
+                >
+                  Reset
+                </Button>
+                <Button type="submit" size="sm">
+                  Apply filters
+                </Button>
+              </div>
+            </form>
+          </Card>
+
+          {issuesLoading ? (
+            <Spinner label="Loading issues..." />
+          ) : issuesError ? (
+            <Card className="flex flex-col items-start gap-3 p-5">
+              <ErrorText>{issuesError}</ErrorText>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={refreshIssues}
+              >
+                Try again
+              </Button>
+            </Card>
+          ) : issues.length === 0 ? (
+            <EmptyState
+              title={hasFilters ? "No issues match these filters" : "No issues yet"}
+              description={
+                hasFilters
+                  ? "Adjust or reset the filters to see more issues."
+                  : "Create the first issue to start tracking work."
+              }
+              action={
+                hasFilters ? (
+                  <Button variant="secondary" size="sm" onClick={handleResetFilters}>
+                    Reset filters
+                  </Button>
+                ) : (
+                  <Button size="sm" onClick={openCreate}>
+                    Create issue
+                  </Button>
+                )
+              }
+            />
+          ) : (
+            <Card>
+              <ul className="divide-y divide-zinc-200">
+                {issues.map((issue) => (
+                  <li key={issue.id}>
+                    <button
+                      type="button"
+                      onClick={() => openIssue(issue)}
+                      className="flex w-full flex-col gap-3 px-4 py-3 text-left transition hover:bg-zinc-50 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-xs text-zinc-500">
+                            {projectKey}-{issue.number}
+                          </span>
+                          <span className="truncate text-sm font-medium text-zinc-900">
+                            {issue.title}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-xs text-zinc-400">
+                          {issue.assignee
+                            ? `Assigned to ${issue.assignee.email}`
+                            : "Unassigned"}{" "}
+                          · Created {formatDate(issue.createdAt)}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge tone={issueTypeTones[issue.type]}>
+                          {issueTypeLabels[issue.type]}
+                        </Badge>
+                        <Badge tone={issuePriorityTones[issue.priority]}>
+                          {issuePriorityLabels[issue.priority]}
+                        </Badge>
+                        <Badge tone={issueStatusTones[issue.status]}>
+                          {issueStatusLabels[issue.status]}
+                        </Badge>
+                      </div>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+
+          {total > 0 ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-zinc-500">
+              <span>
+                Showing {skip + 1}–{skip + issues.length} of {total}
+              </span>
+              <div className="flex gap-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={skip === 0 || issuesLoading}
+                  onClick={() => goToPage(Math.max(0, skip - PAGE_SIZE))}
+                >
+                  Previous
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={
+                    skip + issues.length >= total || issuesLoading
+                  }
+                  onClick={() => goToPage(skip + PAGE_SIZE)}
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
+          ) : null}
+        </>
+      ) : null}
+
+      <Modal
+        open={createOpen}
+        title="New issue"
+        onClose={() => setCreateOpen(false)}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setCreateOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form="create-issue-form"
+              disabled={creating}
+            >
+              {creating ? "Creating..." : "Create issue"}
+            </Button>
+          </>
+        }
+      >
+        <form
+          id="create-issue-form"
+          className="space-y-4"
+          onSubmit={handleCreateIssue}
+        >
+          <div className="space-y-1.5">
+            <Label htmlFor="create-title">Title</Label>
+            <Input
+              id="create-title"
+              required
+              maxLength={200}
+              placeholder="Short summary"
+              value={createTitle}
+              onChange={(event) => setCreateTitle(event.target.value)}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="create-description">Description (optional)</Label>
+            <Textarea
+              id="create-description"
+              rows={4}
+              maxLength={5000}
+              placeholder="Add details, steps to reproduce, or acceptance criteria"
+              value={createDescription}
+              onChange={(event) => setCreateDescription(event.target.value)}
+            />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="create-status">Status</Label>
+              <Select
+                id="create-status"
+                className="w-full"
+                value={createStatus}
+                onChange={(event) =>
+                  setCreateStatus(event.target.value as IssueStatus)
+                }
+              >
+                {ISSUE_STATUSES.map((status) => (
+                  <option key={status} value={status}>
+                    {issueStatusLabels[status]}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="create-priority">Priority</Label>
+              <Select
+                id="create-priority"
+                className="w-full"
+                value={createPriority}
+                onChange={(event) =>
+                  setCreatePriority(event.target.value as IssuePriority)
+                }
+              >
+                {ISSUE_PRIORITIES.map((priority) => (
+                  <option key={priority} value={priority}>
+                    {issuePriorityLabels[priority]}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="create-type">Type</Label>
+              <Select
+                id="create-type"
+                className="w-full"
+                value={createType}
+                onChange={(event) =>
+                  setCreateType(event.target.value as IssueType)
+                }
+              >
+                {ISSUE_TYPES.map((type) => (
+                  <option key={type} value={type}>
+                    {issueTypeLabels[type]}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="create-assignee">Assignee</Label>
+              <Select
+                id="create-assignee"
+                className="w-full"
+                value={createAssignee}
+                onChange={(event) => setCreateAssignee(event.target.value)}
+              >
+                <option value="">Unassigned</option>
+                {members.map((member) => (
+                  <option key={member.user.id} value={member.user.id}>
+                    {member.user.email}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          </div>
+          {createError ? <ErrorText>{createError}</ErrorText> : null}
+        </form>
+      </Modal>
+
+      <Modal
+        open={selected !== null}
+        title={
+          selected
+            ? `Issue ${projectKey}-${selected.number}`
+            : "Issue details"
+        }
+        onClose={() => setSelected(null)}
+        footer={
+          <>
+            {canDelete && selected ? (
+              <Button
+                variant="danger"
+                size="sm"
+                className="mr-auto"
+                onClick={() => {
+                  const target = selected;
+                  setSelected(null);
+                  openDelete(target);
+                }}
+              >
+                Delete
+              </Button>
+            ) : null}
+            <Button variant="secondary" onClick={() => setSelected(null)}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form="edit-issue-form"
+              disabled={saving}
+            >
+              {saving ? "Saving..." : "Save changes"}
+            </Button>
+          </>
+        }
+      >
+        {selected ? (
+          <form
+            id="edit-issue-form"
+            className="space-y-4"
+            onSubmit={handleUpdateIssue}
+          >
+            <p className="text-xs text-zinc-400">
+              Reported by {selected.reporter.email} · Created{" "}
+              {formatDate(selected.createdAt)}
+            </p>
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-title">Title</Label>
+              <Input
+                id="edit-title"
+                required
+                maxLength={200}
+                value={editTitle}
+                onChange={(event) => setEditTitle(event.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-description">Description</Label>
+              <Textarea
+                id="edit-description"
+                rows={5}
+                maxLength={5000}
+                value={editDescription}
+                onChange={(event) => setEditDescription(event.target.value)}
+              />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-status">Status</Label>
+                <Select
+                  id="edit-status"
+                  className="w-full"
+                  value={editStatus}
+                  onChange={(event) =>
+                    setEditStatus(event.target.value as IssueStatus)
+                  }
+                >
+                  {ISSUE_STATUSES.map((status) => (
+                    <option key={status} value={status}>
+                      {issueStatusLabels[status]}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-priority">Priority</Label>
+                <Select
+                  id="edit-priority"
+                  className="w-full"
+                  value={editPriority}
+                  onChange={(event) =>
+                    setEditPriority(event.target.value as IssuePriority)
+                  }
+                >
+                  {ISSUE_PRIORITIES.map((priority) => (
+                    <option key={priority} value={priority}>
+                      {issuePriorityLabels[priority]}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-type">Type</Label>
+                <Select
+                  id="edit-type"
+                  className="w-full"
+                  value={editType}
+                  onChange={(event) =>
+                    setEditType(event.target.value as IssueType)
+                  }
+                >
+                  {ISSUE_TYPES.map((type) => (
+                    <option key={type} value={type}>
+                      {issueTypeLabels[type]}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-assignee">Assignee</Label>
+                <Select
+                  id="edit-assignee"
+                  className="w-full"
+                  value={editAssignee}
+                  onChange={(event) => setEditAssignee(event.target.value)}
+                >
+                  <option value="">Unassigned</option>
+                  {members.map((member) => (
+                    <option key={member.user.id} value={member.user.id}>
+                      {member.user.email}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            </div>
+            {editError ? <ErrorText>{editError}</ErrorText> : null}
+          </form>
+        ) : null}
+      </Modal>
+
+      <Modal
+        open={deleteTarget !== null}
+        title="Delete issue"
+        onClose={() => setDeleteTarget(null)}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setDeleteTarget(null)}>
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              disabled={deleting}
+              onClick={() => {
+                void handleDeleteIssue();
+              }}
+            >
+              {deleting ? "Deleting..." : "Delete issue"}
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm text-zinc-600">
+          Delete{" "}
+          <span className="font-medium text-zinc-900">
+            {projectKey}-{deleteTarget?.number} {deleteTarget?.title}
+          </span>
+          ? This action cannot be undone.
+        </p>
+        {deleteError ? (
+          <div className="mt-2">
+            <ErrorText>{deleteError}</ErrorText>
+          </div>
+        ) : null}
+      </Modal>
+    </div>
+  );
+}

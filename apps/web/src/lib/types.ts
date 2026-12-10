@@ -1,6 +1,17 @@
 export type GlobalRole = "USER" | "ADMIN";
 export type WorkspaceRole = "OWNER" | "ADMIN" | "MEMBER";
 
+export type IssueStatus =
+  | "BACKLOG"
+  | "TODO"
+  | "IN_PROGRESS"
+  | "IN_REVIEW"
+  | "DONE";
+
+export type IssuePriority = "LOW" | "MEDIUM" | "HIGH" | "URGENT";
+
+export type IssueType = "TASK" | "BUG" | "STORY";
+
 export type User = {
   id: string;
   email: string;
@@ -57,4 +68,33 @@ export type WorkspaceMember = {
     id: string;
     email: string;
   };
+};
+
+export type IssueUser = {
+  id: string;
+  email: string;
+};
+
+export type Issue = {
+  id: string;
+  projectId: string;
+  number: number;
+  title: string;
+  description: string | null;
+  status: IssueStatus;
+  priority: IssuePriority;
+  type: IssueType;
+  reporterId: string;
+  assigneeId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  reporter: IssueUser;
+  assignee: IssueUser | null;
+};
+
+export type IssueListResult = {
+  items: Issue[];
+  total: number;
+  take: number;
+  skip: number;
 };
