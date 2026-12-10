@@ -2,12 +2,12 @@
 
 ## Project
 - **Name:** DevFlow
-- **Phase:** Phase 5 — Workspace and project management (backend core)
+- **Phase:** Phase 5 — Workspace and project management (backend complete)
 - **Last updated:** 2026-12-10
 
 ## Current Implementation Status
-- **Implemented:** Repo/docs foundation; monorepo baseline (pnpm/turbo/shared configs); minimal `apps/web` (Next.js + TS + Tailwind) and `apps/api` (NestJS + TS) initialized; basic health-check communication (`GET /health` + web status fetch); Prisma foundation in `apps/api` (Prisma schema datasource/generator, `PrismaModule/PrismaService`, env placeholder/scripts); auth (`User` model with global `Role`, register/login/refresh/logout/me endpoints, JWT access tokens, rotating hashed refresh tokens with revocation, bcrypt hashing, `@Roles`/`RolesGuard`, DTO validation, global `ValidationPipe`); workspaces/projects backend (`Workspace`, `WorkspaceMember` with `WorkspaceRole`, `Project` models; workspace CRUD + members, nested project CRUD, membership + role authorization). Migrations `init_user`, `auth_refresh_tokens`, `workspaces_projects` applied to the dev database (Render Postgres); auth and workspace/project flows smoke-tested.
-- **Not implemented:** Membership management (invite/remove/role change), web UI for workspaces/projects, issues/boards/collaboration, password reset/email verification, realtime gateways, background jobs, CI, Docker runtime.
+- **Implemented:** Repo/docs foundation; monorepo baseline (pnpm/turbo/shared configs); minimal `apps/web` (Next.js + TS + Tailwind) and `apps/api` (NestJS + TS) initialized; basic health-check communication (`GET /health` + web status fetch); Prisma foundation in `apps/api` (Prisma schema datasource/generator, `PrismaModule/PrismaService`, env placeholder/scripts); auth (`User` model with global `Role`, register/login/refresh/logout/me endpoints, JWT access tokens, rotating hashed refresh tokens with revocation, bcrypt hashing, `@Roles`/`RolesGuard`, DTO validation, global `ValidationPipe`); workspaces/projects backend (`Workspace`, `WorkspaceMember` with `WorkspaceRole`, `Project` models; workspace CRUD + members, nested project CRUD, membership + role authorization; workspace member management: add existing user by email, change member role, remove member, with OWNER/ADMIN rules). Migrations `init_user`, `auth_refresh_tokens`, `workspaces_projects` applied to the dev database (Render Postgres); auth, workspace/project, and member-management flows smoke-tested.
+- **Not implemented:** Web UI for workspaces/projects, email-based invites/pending invitations, ownership transfer, issues/boards/collaboration, password reset/email verification, realtime gateways, background jobs, CI, Docker runtime.
 
 ## Completed Tasks
 - [x] Inspect existing repository state and preserve existing files.
@@ -37,12 +37,15 @@
 - [x] Add `WorkspaceMemberGuard` + `@WorkspaceRoles` membership/role enforcement (non-member 403, unknown workspace 404).
 - [x] Add tests for workspaces/projects services and membership guard; 41/41 pass; typecheck/build pass.
 - [x] Smoke test workspaces/projects (owner CRUD, outsider 403, duplicate key 409, delete 204); test data removed.
+- [x] Add workspace member management: `POST /workspaces/:id/members` (add existing user by email), `PATCH /workspaces/:id/members/:memberId` (role change), `DELETE /workspaces/:id/members/:memberId`; OWNER/ADMIN gating with rules (only OWNER assigns/removes admins; OWNER membership immutable).
+- [x] Add tests for member add/role-change/remove rules; 51/51 pass; typecheck/build pass.
+- [x] Smoke test member management (add MEMBER/ADMIN, admin cannot assign/remove admin, duplicate 409, role change, remove 204); test data removed.
 
 ## Pending Tasks (planned roadmap)
 - [ ] Phase 2 follow-up: decide default web build bundler (`next build --webpack` verified; Turbopack build hit OS symlink error in this environment).
 - [x] Phase 3 follow-up: set real `DATABASE_URL` (user-managed) and apply the initial `init_user` Prisma migration.
 - [x] Phase 4: Authentication and authorization (core: register/login/refresh/logout/me, rotating refresh tokens, global roles + guard).
-- [ ] Phase 5: Workspace and project management (backend core done; remaining: member invites/role changes, web UI).
+- [ ] Phase 5: Workspace and project management (backend complete; remaining: web UI).
 - [ ] Phase 6: Issue tracking.
 - [ ] Phase 7: Kanban and real-time updates.
 - [ ] Phase 8: Collaboration (comments/activity/notifications).
@@ -62,7 +65,8 @@
 ## Known Limitations
 - Apps are minimal scaffolds only (health check/demo page); no product features.
 - Workspace roles are `OWNER`/`ADMIN`/`MEMBER`; global `USER`/`ADMIN` remains for account-level authorization.
-- Membership management (invite/remove/role change) and the web UI are not implemented yet; only the creator is a member.
+- Adding a member requires an existing account (email lookup); there are no pending invitations, email delivery, or ownership transfer yet.
+- The web UI is not implemented yet; workspaces/projects/members are API-only.
 - No password reset/email verification; refresh-token reuse detection is a basic reject (no session-wide revocation).
 - Tests cover service and guard unit logic; controller integration and e2e flows are not yet automated (manually smoke-tested).
 - `@nestjs/jwt` v12 is ESM-only; Jest 29 cannot load it directly, so unit tests mock `@nestjs/jwt` (runtime unaffected).
@@ -71,4 +75,4 @@
 - API lint script exists but ESLint config is not set up yet for `apps/api`.
 
 ## Next Recommended Task
-- Continue Phase 5: add workspace member invitation/role management endpoints, then build the web UI for workspaces and projects.
+- Continue Phase 5: build the web UI for workspaces, projects, and member management.

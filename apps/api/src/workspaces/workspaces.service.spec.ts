@@ -1,4 +1,8 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { WorkspaceRole } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { WorkspacesService } from './workspaces.service';
@@ -14,6 +18,14 @@ const prismaMock = {
   },
   workspaceMember: {
     findMany: jest.fn(),
+    findUnique: jest.fn(),
+    findFirst: jest.fn(),
+    create: jest.fn(),
+    update: jest.fn(),
+    delete: jest.fn(),
+  },
+  user: {
+    findUnique: jest.fn(),
   },
 };
 
@@ -23,6 +35,30 @@ const workspaceRecord = {
   name: 'My Team',
   slug: 'my-team',
   ownerId: 'user_1',
+  createdAt,
+  updatedAt: createdAt,
+};
+const ownerMember = {
+  id: 'member_owner',
+  workspaceId: 'ws_1',
+  userId: 'user_1',
+  role: WorkspaceRole.OWNER,
+  createdAt,
+  updatedAt: createdAt,
+};
+const adminMember = {
+  id: 'member_admin',
+  workspaceId: 'ws_1',
+  userId: 'user_2',
+  role: WorkspaceRole.ADMIN,
+  createdAt,
+  updatedAt: createdAt,
+};
+const plainMember = {
+  id: 'member_plain',
+  workspaceId: 'ws_1',
+  userId: 'user_3',
+  role: WorkspaceRole.MEMBER,
   createdAt,
   updatedAt: createdAt,
 };
@@ -164,6 +200,135 @@ describe('WorkspacesService', () => {
       expect(prismaMock.workspaceMember.findMany).toHaveBeenCalledWith(
         expect.objectContaining({ where: { workspaceId: 'ws_1' } }),
       );
+    });
+  });
+
+  describe('addMember', () => {
+    it('adds an existing user as a member', async () => {
+      prismaMock.user.findUnique.mockResolvedValue({ id: 'user_3' });
+      prismaMock.workspaceMember.findUnique.mockResolvedValue(null);
+      prismaMock.workspaceMember.create.mockResolvedValue(plainMember);
+
+      await service.addMember('ws_1', ownerMember, {
+        email: '  New@Example.com ',
+        role: WorkspaceRole.MEMBER,
+      });
+
+      expect(prismaMock.user.findUnique).toHaveBeenCalledWith({
+        where: { email: 'new@example.com' },
+        select: { id: true },
+      });
+      expect(prismaMock.workspaceMember.create).toHaveBeenCalledWith({
+        data: {
+          workspaceId: 'ws_1',
+          userId: 'user_3',
+          role: WorkspaceRole.MEMBER,
+        },
+        select: expect.any(Object),
+      });
+    });
+
+    it('forbids an admin from assigning the admin role', async () => {
+      await expect(
+        service.addMember('ws_1', adminMember, {
+          email: 'new@example.com',
+          role: WorkspaceRole.ADMIN,
+        }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(prismaMock.user.findUnique).not.toHaveBeenCalled();
+    });
+
+    it('throws NotFoundException when the user does not exist', async () => {
+      prismaMock.user.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.addMember('ws_1', ownerMember, {
+          email: 'missing@example.com',
+        }),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('rejects an existing member', async () => {
+      prismaMock.user.findUnique.mockResolvedValue({ id: 'user_3' });
+      prismaMock.workspaceMember.findUnique.mockResolvedValue({
+        id: 'member_plain',
+      });
+
+      await expect(
+        service.addMember('ws_1', ownerMember, { email: 'new@example.com' }),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(prismaMock.workspaceMember.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('updateMemberRole', () => {
+    it('lets the owner promote a member to admin', async () => {
+      prismaMock.workspaceMember.findFirst.mockResolvedValue(plainMember);
+      prismaMock.workspaceMember.update.mockResolvedValue({
+        ...plainMember,
+        role: WorkspaceRole.ADMIN,
+      });
+
+      await service.updateMemberRole('ws_1', ownerMember, 'member_plain', {
+        role: WorkspaceRole.ADMIN,
+      });
+
+      expect(prismaMock.workspaceMember.update).toHaveBeenCalledWith({
+        where: { id: 'member_plain' },
+        data: { role: WorkspaceRole.ADMIN },
+        select: expect.any(Object),
+      });
+    });
+
+    it('forbids changing the owner role', async () => {
+      prismaMock.workspaceMember.findFirst.mockResolvedValue(ownerMember);
+
+      await expect(
+        service.updateMemberRole('ws_1', ownerMember, 'member_owner', {
+          role: WorkspaceRole.ADMIN,
+        }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(prismaMock.workspaceMember.update).not.toHaveBeenCalled();
+    });
+
+    it('forbids an admin from promoting a member to admin', async () => {
+      prismaMock.workspaceMember.findFirst.mockResolvedValue(plainMember);
+
+      await expect(
+        service.updateMemberRole('ws_1', adminMember, 'member_plain', {
+          role: WorkspaceRole.ADMIN,
+        }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+    });
+  });
+
+  describe('removeMember', () => {
+    it('lets the owner remove a member', async () => {
+      prismaMock.workspaceMember.findFirst.mockResolvedValue(plainMember);
+      prismaMock.workspaceMember.delete.mockResolvedValue(plainMember);
+
+      await service.removeMember('ws_1', ownerMember, 'member_plain');
+
+      expect(prismaMock.workspaceMember.delete).toHaveBeenCalledWith({
+        where: { id: 'member_plain' },
+      });
+    });
+
+    it('forbids removing the owner', async () => {
+      prismaMock.workspaceMember.findFirst.mockResolvedValue(ownerMember);
+
+      await expect(
+        service.removeMember('ws_1', ownerMember, 'member_owner'),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(prismaMock.workspaceMember.delete).not.toHaveBeenCalled();
+    });
+
+    it('forbids an admin from removing an admin', async () => {
+      prismaMock.workspaceMember.findFirst.mockResolvedValue(adminMember);
+
+      await expect(
+        service.removeMember('ws_1', adminMember, 'member_admin'),
+      ).rejects.toBeInstanceOf(ForbiddenException);
     });
   });
 });
