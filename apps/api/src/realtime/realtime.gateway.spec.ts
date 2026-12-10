@@ -185,5 +185,32 @@ describe('RealtimeGateway', () => {
         issueId: 'issue_3',
       });
     });
+
+    it('emits scoped comment events to the project room', () => {
+      const emit = jest.fn();
+      const to = jest.fn().mockReturnValue({ emit });
+      gateway.server = { to } as unknown as Server;
+
+      gateway.emitCommentCreated('proj_1', 'issue_1', { id: 'comment_1' });
+      gateway.emitCommentUpdated('proj_1', 'issue_1', { id: 'comment_2' });
+      gateway.emitCommentDeleted('proj_1', 'issue_1', 'comment_3');
+
+      expect(to).toHaveBeenCalledWith('project:proj_1');
+      expect(emit).toHaveBeenCalledWith('comment:created', {
+        projectId: 'proj_1',
+        issueId: 'issue_1',
+        comment: { id: 'comment_1' },
+      });
+      expect(emit).toHaveBeenCalledWith('comment:updated', {
+        projectId: 'proj_1',
+        issueId: 'issue_1',
+        comment: { id: 'comment_2' },
+      });
+      expect(emit).toHaveBeenCalledWith('comment:deleted', {
+        projectId: 'proj_1',
+        issueId: 'issue_1',
+        commentId: 'comment_3',
+      });
+    });
   });
 });

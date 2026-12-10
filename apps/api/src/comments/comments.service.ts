@@ -1,0 +1,168 @@
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { WorkspaceRole } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
+import { RealtimeGateway } from '../realtime/realtime.gateway';
+import { CreateCommentDto } from './dto/create-comment.dto';
+import { ListCommentsQueryDto } from './dto/list-comments-query.dto';
+import { UpdateCommentDto } from './dto/update-comment.dto';
+
+const COMMENT_INCLUDE = {
+  author: { select: { id: true, email: true } },
+} as const;
+
+@Injectable()
+export class CommentsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly realtime: RealtimeGateway,
+  ) {}
+
+  async list(
+    workspaceId: string,
+    projectId: string,
+    issueId: string,
+    query: ListCommentsQueryDto,
+  ) {
+    const issue = await this.getIssueOrThrow(workspaceId, projectId, issueId);
+
+    const take = query.take ?? 50;
+    const skip = query.skip ?? 0;
+    const where = { issueId: issue.id };
+
+    const [items, total] = await Promise.all([
+      this.prisma.comment.findMany({
+        where,
+        orderBy: { createdAt: 'asc' },
+        take,
+        skip,
+        include: COMMENT_INCLUDE,
+      }),
+      this.prisma.comment.count({ where }),
+    ]);
+
+    return { items, total, take, skip };
+  }
+
+  async create(
+    workspaceId: string,
+    projectId: string,
+    issueId: string,
+    authorId: string,
+    dto: CreateCommentDto,
+  ) {
+    const issue = await this.getIssueOrThrow(workspaceId, projectId, issueId);
+    const body = this.normalizeBody(dto.body);
+
+    const comment = await this.prisma.comment.create({
+      data: { issueId: issue.id, authorId, body },
+      include: COMMENT_INCLUDE,
+    });
+
+    this.realtime.emitCommentCreated(projectId, issue.id, comment);
+    return comment;
+  }
+
+  async update(
+    workspaceId: string,
+    projectId: string,
+    issueId: string,
+    commentId: string,
+    userId: string,
+    dto: UpdateCommentDto,
+  ) {
+    const issue = await this.getIssueOrThrow(workspaceId, projectId, issueId);
+    const comment = await this.getCommentOrThrow(issue.id, commentId);
+
+    if (comment.authorId !== userId) {
+      throw new ForbiddenException(
+        'Only the comment author can edit this comment',
+      );
+    }
+
+    const body = this.normalizeBody(dto.body);
+    const updated = await this.prisma.comment.update({
+      where: { id: comment.id },
+      data: { body },
+      include: COMMENT_INCLUDE,
+    });
+
+    this.realtime.emitCommentUpdated(projectId, issue.id, updated);
+    return updated;
+  }
+
+  async remove(
+    workspaceId: string,
+    projectId: string,
+    issueId: string,
+    commentId: string,
+    requesterId: string,
+    requesterRole: WorkspaceRole,
+  ): Promise<void> {
+    const issue = await this.getIssueOrThrow(workspaceId, projectId, issueId);
+    const comment = await this.getCommentOrThrow(issue.id, commentId);
+
+    const canModerate =
+      requesterRole === WorkspaceRole.OWNER ||
+      requesterRole === WorkspaceRole.ADMIN;
+    if (comment.authorId !== requesterId && !canModerate) {
+      throw new ForbiddenException(
+        'You cannot delete this comment',
+      );
+    }
+
+    await this.prisma.comment.delete({ where: { id: comment.id } });
+    this.realtime.emitCommentDeleted(projectId, issue.id, comment.id);
+  }
+
+  private normalizeBody(body: string): string {
+    const trimmed = body.trim();
+    if (!trimmed) {
+      throw new BadRequestException('Comment body cannot be empty');
+    }
+    return trimmed;
+  }
+
+  private async getIssueOrThrow(
+    workspaceId: string,
+    projectId: string,
+    issueId: string,
+  ) {
+    const project = await this.prisma.project.findFirst({
+      where: { id: projectId, workspaceId },
+      select: { id: true },
+    });
+
+    if (!project) {
+      throw new NotFoundException('Project not found');
+    }
+
+    const issue = await this.prisma.issue.findFirst({
+      where: { id: issueId, projectId },
+      select: { id: true },
+    });
+
+    if (!issue) {
+      throw new NotFoundException('Issue not found');
+    }
+
+    return issue;
+  }
+
+  private async getCommentOrThrow(issueId: string, commentId: string) {
+    const comment = await this.prisma.comment.findFirst({
+      where: { id: commentId, issueId },
+      select: { id: true, authorId: true },
+    });
+
+    if (!comment) {
+      throw new NotFoundException('Comment not found');
+    }
+
+    return comment;
+  }
+}

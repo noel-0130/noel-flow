@@ -98,3 +98,20 @@ export type IssueListResult = {
   take: number;
   skip: number;
 };
+
+export type Comment = {
+  id: string;
+  issueId: string;
+  authorId: string;
+  body: string;
+  createdAt: string;
+  updatedAt: string;
+  author: IssueUser;
+};
+
+export type CommentListResult = {
+  items: Comment[];
+  total: number;
+  take: number;
+  skip: number;
+};

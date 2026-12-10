@@ -123,6 +123,28 @@ export class RealtimeGateway
       .emit('issue:deleted', { projectId, issueId });
   }
 
+  emitCommentCreated(projectId: string, issueId: string, comment: unknown): void {
+    this.server
+      .to(projectRoom(projectId))
+      .emit('comment:created', { projectId, issueId, comment });
+  }
+
+  emitCommentUpdated(projectId: string, issueId: string, comment: unknown): void {
+    this.server
+      .to(projectRoom(projectId))
+      .emit('comment:updated', { projectId, issueId, comment });
+  }
+
+  emitCommentDeleted(
+    projectId: string,
+    issueId: string,
+    commentId: string,
+  ): void {
+    this.server
+      .to(projectRoom(projectId))
+      .emit('comment:deleted', { projectId, issueId, commentId });
+  }
+
   private extractToken(client: Socket): string | null {
     const authToken = client.handshake.auth?.token;
     if (typeof authToken === 'string' && authToken) {

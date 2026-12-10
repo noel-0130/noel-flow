@@ -1,6 +1,8 @@
 import { tokenStore } from "./tokens";
 import type {
   AuthResult,
+  Comment,
+  CommentListResult,
   Issue,
   IssueListResult,
   IssuePriority,
@@ -243,6 +245,64 @@ function issueQueryString(query: IssueListQuery): string {
   const value = params.toString();
   return value ? `?${value}` : "";
 }
+
+export type CommentListQuery = {
+  take?: number;
+  skip?: number;
+};
+
+function commentQueryString(query: CommentListQuery): string {
+  const params = new URLSearchParams();
+  if (query.take !== undefined) params.set("take", String(query.take));
+  if (query.skip !== undefined) params.set("skip", String(query.skip));
+  const value = params.toString();
+  return value ? `?${value}` : "";
+}
+
+export const commentsApi = {
+  list: (
+    workspaceId: string,
+    projectId: string,
+    issueId: string,
+    query: CommentListQuery = {},
+  ) =>
+    apiFetch<CommentListResult>(
+      `/workspaces/${workspaceId}/projects/${projectId}/issues/${issueId}/comments${commentQueryString(
+        query,
+      )}`,
+    ),
+  create: (
+    workspaceId: string,
+    projectId: string,
+    issueId: string,
+    body: { body: string },
+  ) =>
+    apiFetch<Comment>(
+      `/workspaces/${workspaceId}/projects/${projectId}/issues/${issueId}/comments`,
+      { method: "POST", body },
+    ),
+  update: (
+    workspaceId: string,
+    projectId: string,
+    issueId: string,
+    commentId: string,
+    body: { body: string },
+  ) =>
+    apiFetch<Comment>(
+      `/workspaces/${workspaceId}/projects/${projectId}/issues/${issueId}/comments/${commentId}`,
+      { method: "PATCH", body },
+    ),
+  remove: (
+    workspaceId: string,
+    projectId: string,
+    issueId: string,
+    commentId: string,
+  ) =>
+    apiFetch<void>(
+      `/workspaces/${workspaceId}/projects/${projectId}/issues/${issueId}/comments/${commentId}`,
+      { method: "DELETE" },
+    ),
+};
 
 export const issuesApi = {
   list: (
