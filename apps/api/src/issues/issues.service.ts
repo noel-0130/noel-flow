@@ -8,10 +8,12 @@ import {
   IssuePriority,
   IssueStatus,
   IssueType,
+  NotificationType,
   Prisma,
 } from "@prisma/client";
 import { ActivityChange } from "../activity/activity.types";
 import { ActivityService } from "../activity/activity.service";
+import { NotificationsService } from "../notifications/notifications.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { RealtimeGateway } from "../realtime/realtime.gateway";
 import { CreateIssueDto } from "./dto/create-issue.dto";
@@ -29,6 +31,7 @@ export class IssuesService {
     private readonly prisma: PrismaService,
     private readonly realtime: RealtimeGateway,
     private readonly activity: ActivityService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   async create(
@@ -43,7 +46,7 @@ export class IssuesService {
       await this.assertAssigneeIsMember(workspaceId, dto.assigneeId);
     }
 
-    const { issue, activity } = await this.prisma.$transaction(async (tx) => {
+    const { issue, activity, notifications } = await this.prisma.$transaction(async (tx) => {
       const project = await tx.project.update({
         where: { id: projectId },
         data: { issueCounter: { increment: 1 } },
@@ -74,11 +77,28 @@ export class IssuesService {
         metadata: { number: issue.number, title: issue.title },
       });
 
-      return { issue, activity };
+      const notifications = issue.assigneeId
+        ? await this.notifications.recordMany(tx, [
+            {
+              userId: issue.assigneeId,
+              actorId: reporterId,
+              workspaceId,
+              projectId,
+              issueId: issue.id,
+              type: NotificationType.ISSUE_ASSIGNED,
+              metadata: { issueNumber: issue.number, title: issue.title },
+            },
+          ])
+        : [];
+
+      return { issue, activity, notifications };
     });
 
     this.realtime.emitIssueCreated(projectId, issue);
     this.realtime.emitActivityCreated(projectId, activity);
+    for (const notification of notifications) {
+      this.realtime.emitNotificationCreated(notification.userId, notification);
+    }
     return issue;
   }
 
@@ -201,7 +221,7 @@ export class IssuesService {
       }
     }
 
-    const { updated, activity } = await this.prisma.$transaction(async (tx) => {
+    const { updated, activity, notifications } = await this.prisma.$transaction(async (tx) => {
       const updated = await tx.issue.update({
         where: { id: issue.id },
         data,
@@ -220,12 +240,65 @@ export class IssuesService {
             })
           : null;
 
-      return { updated, activity };
+      const notificationInputs = [] as Array<{
+        userId: string;
+        actorId: string;
+        workspaceId: string;
+        projectId: string;
+        issueId: string;
+        type: NotificationType;
+        metadata?: Prisma.InputJsonValue;
+      }>;
+
+      const assigneeChanged =
+        dto.assigneeId !== undefined && dto.assigneeId !== issue.assigneeId;
+      const statusChanged =
+        dto.status !== undefined && dto.status !== issue.status;
+
+      if (assigneeChanged && updated.assigneeId) {
+        notificationInputs.push({
+          userId: updated.assigneeId,
+          actorId,
+          workspaceId,
+          projectId,
+          issueId: issue.id,
+          type: NotificationType.ISSUE_ASSIGNED,
+          metadata: { issueNumber: updated.number, title: updated.title },
+        });
+      }
+
+      if (statusChanged) {
+        const recipients = new Set<string>();
+        if (updated.assigneeId) recipients.add(updated.assigneeId);
+        recipients.add(updated.reporterId);
+        for (const userId of recipients) {
+          notificationInputs.push({
+            userId,
+            actorId,
+            workspaceId,
+            projectId,
+            issueId: issue.id,
+            type: NotificationType.ISSUE_STATUS_CHANGED,
+            metadata: {
+              issueNumber: updated.number,
+              title: updated.title,
+              from: issue.status,
+              to: updated.status,
+            },
+          });
+        }
+      }
+
+      const notifications = await this.notifications.recordMany(tx, notificationInputs);
+      return { updated, activity, notifications };
     });
 
     this.realtime.emitIssueUpdated(projectId, updated);
     if (activity) {
       this.realtime.emitActivityCreated(projectId, activity);
+    }
+    for (const notification of notifications) {
+      this.realtime.emitNotificationCreated(notification.userId, notification);
     }
 
     return updated;

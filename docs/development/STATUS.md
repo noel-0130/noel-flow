@@ -3,13 +3,13 @@
 ## Project
 
 - **Name:** DevFlow
-- **Phase:** Phase 8 — Collaboration (in progress: comments complete)
+- **Phase:** Phase 8 — Collaboration (in-app notifications implemented; smoke-tested)
 - **Last updated:** 2026-12-11
 
 ## Current Implementation Status
 
 - **Implemented:** Repo/docs foundation; monorepo baseline (pnpm/turbo/shared configs); minimal `apps/web` (Next.js + TS + Tailwind) and `apps/api` (NestJS + TS) initialized; basic health-check communication (`GET /health` + web status fetch); Prisma foundation in `apps/api` (Prisma schema datasource/generator, `PrismaModule/PrismaService`, env placeholder/scripts); auth (`User` model with global `Role`, register/login/refresh/logout/me endpoints, JWT access tokens, rotating hashed refresh tokens with revocation, bcrypt hashing, `@Roles`/`RolesGuard`, DTO validation, global `ValidationPipe`); workspaces/projects backend (`Workspace`, `WorkspaceMember` with `WorkspaceRole`, `Project` models; workspace CRUD + members, nested project CRUD, membership + role authorization; workspace member management: add existing user by email, change member role, remove member, with OWNER/ADMIN rules); issue tracking backend (`Issue` model with `IssueStatus`/`IssuePriority`/`IssueType`, per-project atomic numbering via `Project.issueCounter`, nested issue CRUD under projects, filters/search/pagination, assignee membership validation, reporter tracking, OWNER/ADMIN issue deletion). Migrations `init_user`, `auth_refresh_tokens`, `workspaces_projects`, `issues`, `comments` applied to the dev database (Render Postgres); auth, workspace/project, member-management, and issue flows smoke-tested. Web UI (`apps/web`): login/register with client auth provider and token auto-refresh, protected app shell, workspaces list/create/detail, project create/edit/delete, member list/add/role-change/remove, workspace rename/delete, and a project issue page (list with status/priority/type/assignee/search filters + pagination, create/edit modals, role-gated delete) plus a List/Board toggle with a Kanban board (columns by issue status, native drag-and-drop moves with optimistic updates/rollback); Socket.IO realtime gateway (JWT handshake auth, project rooms with membership checks, scoped `issue:created`/`issue:updated`/`issue:deleted` events) with a web live indicator and live board/list updates — all with loading/empty/error states; issue comments (author-attributed, member-visible, oldest-first list, create/edit by author, delete by author or OWNER/ADMIN, realtime `comment:created`/`comment:updated`/`comment:deleted` events, comments UI inside the issue modal). Activity log/feed (issue/comment events with actor + change metadata, transactional writes, project and per-issue endpoints with type filters/pagination, scoped `activity:created` realtime events, and a live issue-modal activity timeline). `Activity` model/enum and the `activity` + `add_comment_activity_types` migrations match the dev database.
-- **Not implemented:** Email-based invites/pending invitations, ownership transfer, in-app notifications (activity feed done; Phase 8 continues), password reset/email verification, Socket.IO Redis adapter for multi-instance scaling, background jobs, CI, Docker runtime.
+- **Not implemented:** Email-based invites/pending invitations, ownership transfer, notification preferences/digests, password reset/email verification, Socket.IO Redis adapter for multi-instance scaling, background jobs, CI, Docker runtime.
 
 ## Completed Tasks
 
@@ -71,6 +71,7 @@
 - [x] Add activity feed tests (service scoping/pagination, issue/comment logging with no-op skips, gateway emission); 93/93 API tests pass; typecheck/build pass.
 - [x] Add web activity timeline to the issue modal (loading/empty/error/retry states, live `activity:created` updates); web lint/typecheck/`next build --webpack` pass.
 - [x] Smoke test activity feed (issue create/update, comment create/edit/delete, type filter, 401/403/404 cases); test data cleanly removed.
+- [x] Add Phase 8 in-app notifications (schema + migration `20261211031210_notifications` applied, notification service/controller/module, issue/comment triggers, realtime user-room delivery, web notifications menu/API/types). Verified: API 98/98 tests pass, API typecheck/build pass, web lint/typecheck pass, web `next build --webpack` passes; API+Socket.IO smoke test passed against migrated dev DB (test data cleaned up).
 
 ## Pending Tasks (planned roadmap)
 
@@ -80,7 +81,7 @@
 - [x] Phase 5: Workspace and project management (backend + web UI: auth, workspaces, projects, members, settings).
 - [x] Phase 6: Issue tracking (backend + project issue web UI).
 - [x] Phase 7: Kanban boards and real-time updates (backend + web board/realtime UI).
-- [ ] Phase 8: Collaboration (comments and activity feed complete; in-app notifications pending).
+- [x] Phase 8: Collaboration (comments, activity feed, and in-app notifications complete).
 - [ ] Phase 9: Testing and monitoring (Jest/Playwright/Sentry).
 - [ ] Phase 10: Dockerization (deferred until designated phase/explicit request).
 - [ ] Phase 11: CI/CD (GitHub Actions).
@@ -97,7 +98,7 @@
 
 ## Known Limitations
 
-- Issue tracking, Kanban board, scoped realtime updates, issue comments, and the activity feed are implemented; in-app notifications are not implemented yet.
+- Issue tracking, Kanban board, scoped realtime updates, issue comments, activity feed, and in-app notifications are implemented (notifications migration applied; API/socket smoke-tested).
 - The workspace settings UI renames by name only; slug editing is API-only.
 - Workspace roles are `OWNER`/`ADMIN`/`MEMBER`; global `USER`/`ADMIN` remains for account-level authorization.
 - Adding a member requires an existing account (email lookup); there are no pending invitations, email delivery, or ownership transfer yet.
@@ -116,4 +117,4 @@
 
 ## Next Recommended Task
 
-- Continue Phase 8: in-app notifications (assignment, status changes, and new comments) as the final collaboration increment.
+- Move to Phase 9: testing and monitoring (Jest coverage expansion, Playwright e2e, Sentry) or do any Phase 8 polish (notification preferences/digests) if desired.

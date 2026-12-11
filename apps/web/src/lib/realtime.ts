@@ -2,7 +2,7 @@ import { io, type Socket } from "socket.io-client";
 import { API_URL } from "./api";
 import { tokenStore } from "./tokens";
 
-export function createProjectSocket(): Socket {
+export function createRealtimeSocket(): Socket {
   return io(API_URL, {
     autoConnect: false,
     transports: ["websocket"],
@@ -11,3 +11,6 @@ export function createProjectSocket(): Socket {
     },
   });
 }
+
+// Backward-compatible name used by the project page.
+export const createProjectSocket = createRealtimeSocket;

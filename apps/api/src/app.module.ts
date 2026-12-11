@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 import { ActivityModule } from "./activity/activity.module";
+import { NotificationsModule } from "./notifications/notifications.module";
 import { AuthModule } from "./auth/auth.module";
 import { CommentsModule } from "./comments/comments.module";
 import { HealthController } from "./health.controller";
@@ -17,6 +18,7 @@ import { WorkspacesModule } from "./workspaces/workspaces.module";
     IssuesModule,
     CommentsModule,
     ActivityModule,
+    NotificationsModule,
   ],
   controllers: [HealthController],
 })

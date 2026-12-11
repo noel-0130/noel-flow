@@ -4,8 +4,9 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { ActivityType, WorkspaceRole } from "@prisma/client";
+import { ActivityType, NotificationType, WorkspaceRole } from "@prisma/client";
 import { ActivityService } from "../activity/activity.service";
+import { NotificationsService } from "../notifications/notifications.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { RealtimeGateway } from "../realtime/realtime.gateway";
 import { CreateCommentDto } from "./dto/create-comment.dto";
@@ -30,6 +31,7 @@ export class CommentsService {
     private readonly prisma: PrismaService,
     private readonly realtime: RealtimeGateway,
     private readonly activity: ActivityService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   async list(
@@ -68,7 +70,7 @@ export class CommentsService {
     const issue = await this.getIssueOrThrow(workspaceId, projectId, issueId);
     const body = this.normalizeBody(dto.body);
 
-    const { comment, activity } = await this.prisma.$transaction(async (tx) => {
+    const { comment, activity, notifications } = await this.prisma.$transaction(async (tx) => {
       const comment = await tx.comment.create({
         data: { issueId: issue.id, authorId, body },
         include: COMMENT_INCLUDE,
@@ -83,11 +85,36 @@ export class CommentsService {
         metadata: { commentId: comment.id, excerpt: excerpt(comment.body) },
       });
 
-      return { comment, activity };
+      const recipients = new Set<string>();
+      if (issue.reporterId) recipients.add(issue.reporterId);
+      if (issue.assigneeId) recipients.add(issue.assigneeId);
+
+      const notifications = await this.notifications.recordMany(
+        tx,
+        [...recipients].map((userId) => ({
+          userId,
+          actorId: authorId,
+          workspaceId,
+          projectId,
+          issueId: issue.id,
+          type: NotificationType.COMMENT_CREATED,
+          metadata: {
+            commentId: comment.id,
+            excerpt: excerpt(comment.body),
+            issueNumber: issue.number,
+            title: issue.title,
+          },
+        })),
+      );
+
+      return { comment, activity, notifications };
     });
 
     this.realtime.emitCommentCreated(projectId, issue.id, comment);
     this.realtime.emitActivityCreated(projectId, activity);
+    for (const notification of notifications) {
+      this.realtime.emitNotificationCreated(notification.userId, notification);
+    }
     return comment;
   }
 
@@ -200,7 +227,7 @@ export class CommentsService {
 
     const issue = await this.prisma.issue.findFirst({
       where: { id: issueId, projectId },
-      select: { id: true },
+      select: { id: true, reporterId: true, assigneeId: true, number: true, title: true },
     });
 
     if (!issue) {

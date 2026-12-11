@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
+import { NotificationsMenu } from "@/components/notifications-menu";
 import { Button } from "@/components/ui";
 import { useAuth } from "@/lib/auth-context";
 
@@ -26,6 +27,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             DevFlow
           </Link>
           <div className="flex items-center gap-3">
+            <NotificationsMenu />
             <span className="hidden text-sm text-zinc-500 sm:inline">
               {user?.email}
             </span>

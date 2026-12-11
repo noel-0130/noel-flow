@@ -36,10 +36,15 @@ const realtimeMock = {
   emitCommentUpdated: jest.fn(),
   emitCommentDeleted: jest.fn(),
   emitActivityCreated: jest.fn(),
+  emitNotificationCreated: jest.fn(),
 };
 
 const activityMock = {
   record: jest.fn(),
+};
+
+const notificationsMock = {
+  recordMany: jest.fn(),
 };
 
 const createdAt = new Date("2026-01-01T00:00:00.000Z");
@@ -67,11 +72,13 @@ describe("CommentsService", () => {
       async (callback: (tx: unknown) => unknown) => callback(prismaMock),
     );
     prismaMock.project.findFirst.mockResolvedValue({ id: "proj_1" });
-    prismaMock.issue.findFirst.mockResolvedValue({ id: "issue_1" });
+    prismaMock.issue.findFirst.mockResolvedValue({ id: "issue_1", reporterId: "user_1", assigneeId: null, number: 1, title: "Issue" });
+    notificationsMock.recordMany.mockResolvedValue([]);
     service = new CommentsService(
       prismaMock as unknown as PrismaService,
       realtimeMock as unknown as RealtimeGateway,
       activityMock as unknown as ActivityService,
+      notificationsMock as any,
     );
   });
 

@@ -10,6 +10,8 @@ import type {
   IssuePriority,
   IssueStatus,
   IssueType,
+  NotificationListResult,
+  Notification,
   Project,
   User,
   Workspace,
@@ -336,6 +338,30 @@ export const activityApi = {
       : `/workspaces/${workspaceId}/projects/${projectId}/activity`;
     return apiFetch<ActivityListResult>(`${base}${activityQueryString(rest)}`);
   },
+};
+
+export type NotificationListQuery = {
+  take?: number;
+  skip?: number;
+  unreadOnly?: boolean;
+};
+
+function notificationQueryString(query: NotificationListQuery): string {
+  const params = new URLSearchParams();
+  if (query.take !== undefined) params.set("take", String(query.take));
+  if (query.skip !== undefined) params.set("skip", String(query.skip));
+  if (query.unreadOnly !== undefined) params.set("unreadOnly", String(query.unreadOnly));
+  const value = params.toString();
+  return value ? `?${value}` : "";
+}
+
+export const notificationsApi = {
+  list: (query: NotificationListQuery = {}) =>
+    apiFetch<NotificationListResult>(`/notifications${notificationQueryString(query)}`),
+  markRead: (id: string) =>
+    apiFetch<Notification>(`/notifications/${id}/read`, { method: "PATCH" }),
+  markAllRead: () =>
+    apiFetch<{ updated: number }>("/notifications/read-all", { method: "POST" }),
 };
 
 export const issuesApi = {

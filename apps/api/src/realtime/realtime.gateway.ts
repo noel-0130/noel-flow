@@ -26,6 +26,10 @@ export function projectRoom(projectId: string): string {
   return `project:${projectId}`;
 }
 
+export function userRoom(userId: string): string {
+  return `user:${userId}`;
+}
+
 @WebSocketGateway({
   cors: {
     origin: process.env.CORS_ORIGIN ?? "http://localhost:3000",
@@ -56,6 +60,7 @@ export class RealtimeGateway
         throw new Error("Missing token subject");
       }
       client.data.userId = payload.sub;
+      await client.join(userRoom(payload.sub));
     } catch {
       client.disconnect(true);
     }
@@ -157,6 +162,12 @@ export class RealtimeGateway
     this.server
       .to(projectRoom(projectId))
       .emit("activity:created", { projectId, activity });
+  }
+
+  emitNotificationCreated(userId: string, notification: unknown): void {
+    this.server
+      .to(userRoom(userId))
+      .emit("notification:created", { notification });
   }
 
   private extractToken(client: Socket): string | null {

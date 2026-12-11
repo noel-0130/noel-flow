@@ -47,20 +47,28 @@ enum ActivityType {
   COMMENT_DELETED
 }
 
+enum NotificationType {
+  ISSUE_ASSIGNED
+  ISSUE_STATUS_CHANGED
+  COMMENT_CREATED
+}
+
 model User {
-  id                   String            @id @default(cuid())
-  email                String            @unique
-  passwordHash         String
-  role                 Role              @default(USER)
-  createdAt            DateTime          @default(now())
-  updatedAt            DateTime          @updatedAt
-  refreshTokens        RefreshToken[]
-  ownedWorkspaces      Workspace[]       @relation("WorkspaceOwner")
-  workspaceMemberships WorkspaceMember[]
-  reportedIssues       Issue[]           @relation("IssueReporter")
-  assignedIssues       Issue[]           @relation("IssueAssignee")
-  comments             Comment[]
-  activities           Activity[]
+  id                    String            @id @default(cuid())
+  email                 String            @unique
+  passwordHash          String
+  role                  Role              @default(USER)
+  createdAt             DateTime          @default(now())
+  updatedAt             DateTime          @updatedAt
+  refreshTokens         RefreshToken[]
+  ownedWorkspaces       Workspace[]       @relation("WorkspaceOwner")
+  workspaceMemberships  WorkspaceMember[]
+  reportedIssues        Issue[]           @relation("IssueReporter")
+  assignedIssues        Issue[]           @relation("IssueAssignee")
+  comments              Comment[]
+  activities            Activity[]
+  receivedNotifications Notification[]    @relation("NotificationRecipient")
+  actedNotifications    Notification[]    @relation("NotificationActor")
 }
 
 model RefreshToken {
@@ -120,23 +128,24 @@ model Project {
 }
 
 model Issue {
-  id          String        @id @default(cuid())
-  projectId   String
-  project     Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  number      Int
-  title       String
-  description String?
-  status      IssueStatus   @default(BACKLOG)
-  priority    IssuePriority @default(MEDIUM)
-  type        IssueType     @default(TASK)
-  reporterId  String
-  reporter    User          @relation("IssueReporter", fields: [reporterId], references: [id])
-  assigneeId  String?
-  assignee    User?         @relation("IssueAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
-  comments    Comment[]
-  activities  Activity[]
+  id            String         @id @default(cuid())
+  projectId     String
+  project       Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  number        Int
+  title         String
+  description   String?
+  status        IssueStatus    @default(BACKLOG)
+  priority      IssuePriority  @default(MEDIUM)
+  type          IssueType      @default(TASK)
+  reporterId    String
+  reporter      User           @relation("IssueReporter", fields: [reporterId], references: [id])
+  assigneeId    String?
+  assignee      User?          @relation("IssueAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  comments      Comment[]
+  activities    Activity[]
+  notifications Notification[]
 
   @@unique([projectId, number])
   @@index([projectId])
@@ -174,4 +183,24 @@ model Activity {
   @@index([actorId])
   @@index([issueId, createdAt])
   @@index([projectId, createdAt])
+}
+
+model Notification {
+  id          String           @id @default(cuid())
+  userId      String
+  user        User             @relation("NotificationRecipient", fields: [userId], references: [id], onDelete: Cascade)
+  actorId     String
+  actor       User             @relation("NotificationActor", fields: [actorId], references: [id], onDelete: Cascade)
+  workspaceId String
+  projectId   String
+  issueId     String
+  issue       Issue            @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  type        NotificationType
+  metadata    Json             @default("{}")
+  readAt      DateTime?
+  createdAt   DateTime         @default(now())
+
+  @@index([userId, createdAt])
+  @@index([userId, readAt])
+  @@index([issueId])
 }

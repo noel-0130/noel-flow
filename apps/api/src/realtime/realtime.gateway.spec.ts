@@ -60,7 +60,7 @@ describe("RealtimeGateway", () => {
       expect(client.disconnect).toHaveBeenCalledWith(true);
     });
 
-    it("authenticates a valid handshake token", async () => {
+    it("authenticates a valid handshake token and joins a user room", async () => {
       jwtMock.verifyAsync.mockResolvedValue({ sub: "user_1" });
       const client = createClient({ token: "good" });
 
@@ -68,6 +68,7 @@ describe("RealtimeGateway", () => {
 
       expect(jwtMock.verifyAsync).toHaveBeenCalledWith("good");
       expect(client.data.userId).toBe("user_1");
+      expect(client.join).toHaveBeenCalledWith("user:user_1");
       expect(client.disconnect).not.toHaveBeenCalled();
     });
 
@@ -79,6 +80,7 @@ describe("RealtimeGateway", () => {
 
       expect(jwtMock.verifyAsync).toHaveBeenCalledWith("header_token");
       expect(client.data.userId).toBe("user_2");
+      expect(client.join).toHaveBeenCalledWith("user:user_2");
     });
   });
 
@@ -223,6 +225,19 @@ describe("RealtimeGateway", () => {
       expect(emit).toHaveBeenCalledWith("activity:created", {
         projectId: "proj_1",
         activity: { id: "activity_1" },
+      });
+    });
+
+    it("emits notifications to the user room", () => {
+      const emit = jest.fn();
+      const to = jest.fn().mockReturnValue({ emit });
+      gateway.server = { to } as unknown as Server;
+
+      gateway.emitNotificationCreated("user_1", { id: "notif_1" });
+
+      expect(to).toHaveBeenCalledWith("user:user_1");
+      expect(emit).toHaveBeenCalledWith("notification:created", {
+        notification: { id: "notif_1" },
       });
     });
   });

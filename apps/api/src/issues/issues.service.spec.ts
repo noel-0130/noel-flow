@@ -38,10 +38,15 @@ const realtimeMock = {
   emitIssueUpdated: jest.fn(),
   emitIssueDeleted: jest.fn(),
   emitActivityCreated: jest.fn(),
+  emitNotificationCreated: jest.fn(),
 };
 
 const activityMock = {
   record: jest.fn(),
+};
+
+const notificationsMock = {
+  recordMany: jest.fn(),
 };
 
 const createdAt = new Date("2026-01-01T00:00:00.000Z");
@@ -77,10 +82,13 @@ describe("IssuesService", () => {
       async (callback: (tx: unknown) => unknown) => callback(prismaMock),
     );
     prismaMock.project.findFirst.mockResolvedValue({ id: "proj_1" });
+    activityMock.record.mockResolvedValue(activityRecord);
+    notificationsMock.recordMany.mockResolvedValue([]);
     service = new IssuesService(
       prismaMock as unknown as PrismaService,
       realtimeMock as unknown as RealtimeGateway,
       activityMock as unknown as ActivityService,
+      notificationsMock as any,
     );
   });
 
@@ -89,6 +97,7 @@ describe("IssuesService", () => {
       prismaMock.project.update.mockResolvedValue({ issueCounter: 1 });
       prismaMock.issue.create.mockResolvedValue(issueRecord);
       activityMock.record.mockResolvedValue(activityRecord);
+    notificationsMock.recordMany.mockResolvedValue([]);
 
       const result = await service.create("ws_1", "proj_1", "user_1", {
         title: " Fix bug ",
@@ -325,6 +334,7 @@ describe("IssuesService", () => {
       prismaMock.issue.findFirst.mockResolvedValue(issueRecord);
       prismaMock.issue.update.mockResolvedValue(issueRecord);
       activityMock.record.mockResolvedValue(activityRecord);
+    notificationsMock.recordMany.mockResolvedValue([]);
 
       await service.update("ws_1", "proj_1", "issue_1", "user_1", {
         status: IssueStatus.DONE,

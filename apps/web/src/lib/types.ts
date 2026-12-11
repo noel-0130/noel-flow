@@ -154,3 +154,38 @@ export type ActivityListResult = {
   take: number;
   skip: number;
 };
+
+export type NotificationType =
+  | "ISSUE_ASSIGNED"
+  | "ISSUE_STATUS_CHANGED"
+  | "COMMENT_CREATED";
+
+export type Notification = {
+  id: string;
+  userId: string;
+  actorId: string;
+  workspaceId: string;
+  projectId: string;
+  issueId: string;
+  type: NotificationType;
+  metadata: {
+    issueNumber?: number;
+    title?: string;
+    from?: string;
+    to?: string;
+    commentId?: string;
+    excerpt?: string;
+  };
+  readAt: string | null;
+  createdAt: string;
+  actor: IssueUser;
+  issue: { id: string; number: number; title: string };
+};
+
+export type NotificationListResult = {
+  items: Notification[];
+  total: number;
+  unreadCount: number;
+  take: number;
+  skip: number;
+};
