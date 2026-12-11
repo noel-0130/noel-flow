@@ -1,76 +1,118 @@
 # DevFlow — Development Setup
 
 ## Status
-This document describes the **planned** local development setup. The DevFlow application is not initialized yet; commands below are expected future steps and should be verified when implementation begins.
+DevFlow is implemented through Phase 8 (collaboration): comments are complete; activity feed and notifications are still pending. This document describes the **current** local setup. See `docs/development/STATUS.md` for detailed progress, decisions, and known limitations.
 
-## Required Tools (planned/pinned where set)
-- **Node.js:** 22.x (pinned to `22.23.4` in `.nvmrc`; engines `>=22 <23`)
-- **pnpm:** `9.15.9` (pinned via `packageManager`; installed/verified in this environment)
-- **Git:** version control
-- **PostgreSQL:** primary database (Phase 3+)
-- **Redis:** BullMQ/caching/realtime adapter support (Phase 6+/7+ as needed)
-- **Docker/Desktop (optional later):** only for the Dockerization phase (deferred)
+## Required Tools
+- **Node.js 22.x** — pinned to `22.23.4` in `.nvmrc`; `engines` is `>=22 <23`. Run `nvm use` before installing/running (Node 24/26 is not supported).
+- **pnpm 9.15.9** — pinned via `packageManager`; enable with `corepack enable` (or install the exact version).
+- **Git** — version control.
+- **PostgreSQL** — a managed Render Postgres dev database configured through `DATABASE_URL`; no local Postgres required.
+- **Redis** — not used yet (Socket.IO uses the in-memory adapter; BullMQ is not implemented).
+- **Docker** — intentionally deferred; no Dockerfiles/Compose until the designated phase.
 
-## Expected Development Environment
-- OS: Linux/macOS/WSL2 recommended
-- Repo root: `/public/noel-flow` (current workspace)
-- Monorepo (planned): pnpm workspaces + Turborepo
-- Apps (planned): `apps/web` (Next.js), `apps/api` (NestJS)
+## Repository Layout
+- pnpm workspaces + Turborepo.
+- `apps/api` — NestJS REST API + Socket.IO gateway.
+- `apps/web` — Next.js App Router + Tailwind CSS.
+- `packages/typescript-config`, `packages/eslint-config` — shared configs.
+- `docs/development` — `STATUS.md` and this file.
+- Not created yet: `packages/contracts`, `packages/api-client`, `tests/e2e`, `infrastructure`.
 
-## Planned Local Development Setup
-1. **Phase 1 — Monorepo foundation (baseline complete)**
-   - [x] Created `package.json`, `pnpm-workspace.yaml`, `turbo.json`, `.nvmrc`.
-   - [x] Added shared config packages (`packages/typescript-config`, `packages/eslint-config`).
-   - [x] Installed dependencies with pnpm (`pnpm install`, using `pnpm@9.15.9`).
-   - [x] Verified: `pnpm -v` -> `9.15.9`; `pnpm exec turbo --version` -> `2.11.14`.
-2. **Phase 2 — App initialization (minimal complete)**
-   - [x] Initialized Next.js in `apps/web` and NestJS in `apps/api`.
-   - [x] Configured TypeScript workspace extends.
-   - [x] Added basic frontend-backend communication (`GET /health` + web status fetch).
-   - [ ] Confirm default web build command (`--webpack` verified in this environment).
-3. **Phase 3 — Database foundation**
-   - Provision local PostgreSQL.
-   - Configure Prisma schema/migrations in backend.
-4. **Phase 7+ — Realtime/background services**
-   - Provision local Redis for BullMQ/Socket.IO scaling needs.
+## Environment Variables
+Never commit secrets. Both app env files are gitignored; keep `.env.example` files committed. Prisma CLI commands load `apps/api/.env` automatically when run from `apps/api`.
 
-> Phase 2 is minimal foundation only (no product features).
+**Backend (`apps/api/.env`):**
+- `PORT` — API port (default `3001`).
+- `CORS_ORIGIN` — allowed frontend origin (default `http://localhost:3000`); also used for Socket.IO CORS.
+- `DATABASE_URL` — PostgreSQL connection string (rendered by the Database provider). Prisma negotiates TLS by default; append `?sslmode=require` if you want TLS to be mandatory.
+- `JWT_SECRET` — long random value; required for JWT signing.
 
-## Required Services (by phase)
-| Service | Needed from | Purpose |
-|---|---|---|
-| PostgreSQL | Phase 3 | Application data |
-| Redis | Phase 7/8 (or when jobs/realtime scaling needed) | BullMQ queues, optional Socket.IO adapter/caching |
-| Sentry | Phase 9 | Error monitoring (cloud/service config) |
+Not used yet: `REDIS_URL`, `SENTRY_DSN`, email/SMTP settings.
 
-## Environment Variable Guidance
-Do not commit secrets. Use local `.env` files (gitignored) and provide `.env.example` files when apps are created.
+**Frontend (`apps/web/.env.local`):**
+- `NEXT_PUBLIC_API_URL` — backend base URL (default `http://localhost:3001`); Socket.IO connects to the same origin.
 
-**Planned backend (`apps/api`) variables (names indicative):**
-- `NODE_ENV` — `development|test|production`
-- `PORT` — API port (e.g., 3001)
-- `DATABASE_URL` — PostgreSQL connection string
-- `REDIS_URL` — Redis connection string (when used)
-- `JWT_SECRET` / auth secrets — required for auth phase (secure random value)
-- `CORS_ORIGIN` — allowed frontend origin
-- `SENTRY_DSN` — only when Sentry enabled
+Not used yet: `NEXT_PUBLIC_WS_URL` (separate realtime endpoint), Sentry DSN.
 
-**Planned frontend (`apps/web`) variables (names indicative):**
-- `NEXT_PUBLIC_API_URL` — backend API base URL
-- `NEXT_PUBLIC_WS_URL` — Socket.IO endpoint (if separate)
-- `SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_DSN` — only when Sentry enabled
+**First-time setup:**
+```bash
+cp apps/api/.env.example apps/api/.env
+cp apps/web/.env.example apps/web/.env.local
+# edit both files: set DATABASE_URL, JWT_SECRET, and URLs/ports
+```
 
-## Frontend/Backend Setup (current)
-- Backend env: copy `apps/api/.env.example` to `apps/api/.env` (set `PORT`, `CORS_ORIGIN`, `DATABASE_URL`).
-- Frontend env: copy `apps/web/.env.example` to `apps/web/.env.local` (set `NEXT_PUBLIC_API_URL`).
-- Backend dev: `pnpm --filter @devflow/api dev` (default `http://localhost:3001`, health: `/health`).
-- Frontend dev: `pnpm --filter @devflow/web dev` (default `http://localhost:3000`).
-- Prisma (foundation only): schema at `apps/api/prisma/schema.prisma` (no domain models yet).
-  - Validate: `pnpm --filter @devflow/api prisma:validate`
-  - Generate client: `pnpm --filter @devflow/api prisma:generate`
-  - Migrations (`migrate dev/deploy/reset`): **not executed here**; require real DB + explicit approval, and destructive migration commands require explicit approval.
+## Install
+```bash
+nvm use                      # Node 22.23.4 from .nvmrc
+corepack enable              # provides pnpm 9.15.9
+pnpm install --frozen-lockfile
+```
 
-## Verification Note
-- Verified: Node `v22.23.4`, npm `10.9.1`, pnpm `9.15.9`.
-- Executed/verified: `pnpm install`; `pnpm --filter @devflow/api typecheck`; `pnpm --filter @devflow/api build`; `pnpm --filter @devflow/web typecheck`; `pnpm --filter @devflow/web exec next build --webpack`; `pnpm --filter @devflow/api prisma:validate` (pass); `pnpm --filter @devflow/api prisma:generate` (pass).
-- Not passing/partial: `pnpm --filter @devflow/web build` (Turbopack default) failed in this env with symlink OS error; API lint config not wired yet.
+## Database (Prisma)
+- Schema: `apps/api/prisma/schema.prisma`
+- Migrations: `apps/api/prisma/migrations/`
+- Applied to the dev database: `init_user`, `auth_refresh_tokens`, `workspaces_projects`, `issues`, `comments`, `activity`, `add_comment_activity_types`.
+- Models: `User`, `RefreshToken`, `Workspace`, `WorkspaceMember`, `Project`, `Issue`, `Comment`, `Activity`.
+
+Use the shared dev database carefully:
+```bash
+pnpm --filter @devflow/api prisma:validate
+pnpm --filter @devflow/api prisma:generate
+pnpm --filter @devflow/api exec prisma migrate status
+pnpm --filter @devflow/api exec prisma migrate deploy
+```
+
+- **Do not run `prisma migrate reset` or other destructive commands against the dev database without explicit approval.**
+- `prisma migrate dev` can detect drift and offer a reset. Prefer reviewing `prisma migrate diff` output and applying with `migrate deploy`.
+- To add a migration: update the schema, generate SQL with `prisma migrate diff`, create a timestamped folder under `prisma/migrations/`, review the SQL, then run `migrate deploy`.
+- Drift check (should report no difference):
+```bash
+pnpm --filter @devflow/api exec prisma migrate diff \
+  --from-url "$DATABASE_URL" \
+  --to-schema-datamodel prisma/schema.prisma \
+  --exit-code
+```
+
+## Run Locally
+```bash
+# API — http://localhost:3001 (health: GET /health)
+pnpm --filter @devflow/api dev
+
+# Web — http://localhost:3000
+pnpm --filter @devflow/web dev
+```
+
+Sandbox workaround: `next dev`/`next start` need `--hostname 127.0.0.1` here (see caveats):
+```bash
+pnpm --filter @devflow/web exec next dev --port 3000 --hostname 127.0.0.1
+```
+
+## Tests and Checks
+Run targeted checks first, then broader suites:
+```bash
+pnpm --filter @devflow/api test
+pnpm --filter @devflow/api typecheck
+pnpm --filter @devflow/api build
+
+pnpm --filter @devflow/web lint
+pnpm --filter @devflow/web typecheck
+pnpm --filter @devflow/web exec next build --webpack
+```
+
+Root Turborepo tasks also exist (`pnpm test`, `pnpm typecheck`, `pnpm build`, `pnpm lint`), but the API ESLint config is not wired yet, so `pnpm lint` fails for `apps/api` (see caveats).
+
+## Verification Note (2026-12-11)
+Verified on Node `v22.23.4` / pnpm `9.15.9`:
+- `pnpm install --frozen-lockfile` (pass)
+- `prisma validate` and `prisma generate` (pass)
+- `prisma migrate status` (7 migrations, up to date), `prisma migrate deploy` (no pending), `prisma migrate diff` (no difference)
+- API: `test` 85/85 pass, `typecheck` and `build` pass
+- Web: `lint`, `typecheck`, and `next build --webpack` pass
+- API lint is **not** passing: the ESLint config is not wired yet
+
+## Known Environment Caveats
+- Turbopack fails in this environment with `Invalid symlink ... (os error 22)`; use `--webpack` for both `next build` and `next dev`.
+- `next start`/`next dev` may need `--hostname 127.0.0.1` in the sandbox (otherwise `os.networkInterfaces` fails with errno 13).
+- The sandbox default Node version may be newer than the supported range; run `nvm use` first.
+- Realtime uses Socket.IO's in-memory adapter (single API instance). Redis is only needed once multiple instances are deployed.
