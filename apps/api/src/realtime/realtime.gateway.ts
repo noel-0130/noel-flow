@@ -1,4 +1,4 @@
-import { JwtService } from '@nestjs/jwt';
+import { JwtService } from "@nestjs/jwt";
 import {
   ConnectedSocket,
   MessageBody,
@@ -8,9 +8,9 @@ import {
   WebSocketGateway,
   WebSocketServer,
   WsException,
-} from '@nestjs/websockets';
-import { Server, Socket } from 'socket.io';
-import { PrismaService } from '../prisma/prisma.service';
+} from "@nestjs/websockets";
+import { Server, Socket } from "socket.io";
+import { PrismaService } from "../prisma/prisma.service";
 
 interface JwtPayload {
   sub: string;
@@ -28,7 +28,7 @@ export function projectRoom(projectId: string): string {
 
 @WebSocketGateway({
   cors: {
-    origin: process.env.CORS_ORIGIN ?? 'http://localhost:3000',
+    origin: process.env.CORS_ORIGIN ?? "http://localhost:3000",
   },
 })
 export class RealtimeGateway
@@ -53,7 +53,7 @@ export class RealtimeGateway
     try {
       const payload = await this.jwtService.verifyAsync<JwtPayload>(token);
       if (!payload?.sub) {
-        throw new Error('Missing token subject');
+        throw new Error("Missing token subject");
       }
       client.data.userId = payload.sub;
     } catch {
@@ -63,23 +63,23 @@ export class RealtimeGateway
 
   handleDisconnect(_client: Socket): void {}
 
-  @SubscribeMessage('project:join')
+  @SubscribeMessage("project:join")
   async handleJoinProject(
     @ConnectedSocket() client: Socket,
     @MessageBody() body: JoinProjectPayload,
   ): Promise<{ room: string }> {
     const userId = client.data.userId as string | undefined;
     if (!userId) {
-      throw new WsException('Unauthorized');
+      throw new WsException("Unauthorized");
     }
 
     const workspaceId =
-      typeof body?.workspaceId === 'string' ? body.workspaceId : null;
+      typeof body?.workspaceId === "string" ? body.workspaceId : null;
     const projectId =
-      typeof body?.projectId === 'string' ? body.projectId : null;
+      typeof body?.projectId === "string" ? body.projectId : null;
 
     if (!workspaceId || !projectId) {
-      throw new WsException('workspaceId and projectId are required');
+      throw new WsException("workspaceId and projectId are required");
     }
 
     const project = await this.prisma.project.findFirst({
@@ -88,7 +88,7 @@ export class RealtimeGateway
     });
 
     if (!project) {
-      throw new WsException('Project not found');
+      throw new WsException("Project not found");
     }
 
     const member = await this.prisma.workspaceMember.findUnique({
@@ -97,7 +97,7 @@ export class RealtimeGateway
     });
 
     if (!member) {
-      throw new WsException('You are not a member of this workspace');
+      throw new WsException("You are not a member of this workspace");
     }
 
     const room = projectRoom(projectId);
@@ -108,31 +108,39 @@ export class RealtimeGateway
   emitIssueCreated(projectId: string, issue: unknown): void {
     this.server
       .to(projectRoom(projectId))
-      .emit('issue:created', { projectId, issue });
+      .emit("issue:created", { projectId, issue });
   }
 
   emitIssueUpdated(projectId: string, issue: unknown): void {
     this.server
       .to(projectRoom(projectId))
-      .emit('issue:updated', { projectId, issue });
+      .emit("issue:updated", { projectId, issue });
   }
 
   emitIssueDeleted(projectId: string, issueId: string): void {
     this.server
       .to(projectRoom(projectId))
-      .emit('issue:deleted', { projectId, issueId });
+      .emit("issue:deleted", { projectId, issueId });
   }
 
-  emitCommentCreated(projectId: string, issueId: string, comment: unknown): void {
+  emitCommentCreated(
+    projectId: string,
+    issueId: string,
+    comment: unknown,
+  ): void {
     this.server
       .to(projectRoom(projectId))
-      .emit('comment:created', { projectId, issueId, comment });
+      .emit("comment:created", { projectId, issueId, comment });
   }
 
-  emitCommentUpdated(projectId: string, issueId: string, comment: unknown): void {
+  emitCommentUpdated(
+    projectId: string,
+    issueId: string,
+    comment: unknown,
+  ): void {
     this.server
       .to(projectRoom(projectId))
-      .emit('comment:updated', { projectId, issueId, comment });
+      .emit("comment:updated", { projectId, issueId, comment });
   }
 
   emitCommentDeleted(
@@ -142,17 +150,23 @@ export class RealtimeGateway
   ): void {
     this.server
       .to(projectRoom(projectId))
-      .emit('comment:deleted', { projectId, issueId, commentId });
+      .emit("comment:deleted", { projectId, issueId, commentId });
+  }
+
+  emitActivityCreated(projectId: string, activity: unknown): void {
+    this.server
+      .to(projectRoom(projectId))
+      .emit("activity:created", { projectId, activity });
   }
 
   private extractToken(client: Socket): string | null {
     const authToken = client.handshake.auth?.token;
-    if (typeof authToken === 'string' && authToken) {
+    if (typeof authToken === "string" && authToken) {
       return authToken;
     }
 
     const header = client.handshake.headers.authorization;
-    if (typeof header === 'string' && header.startsWith('Bearer ')) {
+    if (typeof header === "string" && header.startsWith("Bearer ")) {
       return header.slice(7);
     }
 

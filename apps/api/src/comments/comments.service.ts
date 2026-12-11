@@ -3,23 +3,33 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
-} from '@nestjs/common';
-import { WorkspaceRole } from '@prisma/client';
-import { PrismaService } from '../prisma/prisma.service';
-import { RealtimeGateway } from '../realtime/realtime.gateway';
-import { CreateCommentDto } from './dto/create-comment.dto';
-import { ListCommentsQueryDto } from './dto/list-comments-query.dto';
-import { UpdateCommentDto } from './dto/update-comment.dto';
+} from "@nestjs/common";
+import { ActivityType, WorkspaceRole } from "@prisma/client";
+import { ActivityService } from "../activity/activity.service";
+import { PrismaService } from "../prisma/prisma.service";
+import { RealtimeGateway } from "../realtime/realtime.gateway";
+import { CreateCommentDto } from "./dto/create-comment.dto";
+import { ListCommentsQueryDto } from "./dto/list-comments-query.dto";
+import { UpdateCommentDto } from "./dto/update-comment.dto";
 
 const COMMENT_INCLUDE = {
   author: { select: { id: true, email: true } },
 } as const;
+
+const EXCERPT_LIMIT = 200;
+
+function excerpt(body: string): string {
+  return body.length > EXCERPT_LIMIT
+    ? `${body.slice(0, EXCERPT_LIMIT)}…`
+    : body;
+}
 
 @Injectable()
 export class CommentsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly realtime: RealtimeGateway,
+    private readonly activity: ActivityService,
   ) {}
 
   async list(
@@ -37,7 +47,7 @@ export class CommentsService {
     const [items, total] = await Promise.all([
       this.prisma.comment.findMany({
         where,
-        orderBy: { createdAt: 'asc' },
+        orderBy: { createdAt: "asc" },
         take,
         skip,
         include: COMMENT_INCLUDE,
@@ -58,12 +68,26 @@ export class CommentsService {
     const issue = await this.getIssueOrThrow(workspaceId, projectId, issueId);
     const body = this.normalizeBody(dto.body);
 
-    const comment = await this.prisma.comment.create({
-      data: { issueId: issue.id, authorId, body },
-      include: COMMENT_INCLUDE,
+    const { comment, activity } = await this.prisma.$transaction(async (tx) => {
+      const comment = await tx.comment.create({
+        data: { issueId: issue.id, authorId, body },
+        include: COMMENT_INCLUDE,
+      });
+
+      const activity = await this.activity.record(tx, {
+        workspaceId,
+        projectId,
+        issueId: issue.id,
+        actorId: authorId,
+        type: ActivityType.COMMENT_CREATED,
+        metadata: { commentId: comment.id, excerpt: excerpt(comment.body) },
+      });
+
+      return { comment, activity };
     });
 
     this.realtime.emitCommentCreated(projectId, issue.id, comment);
+    this.realtime.emitActivityCreated(projectId, activity);
     return comment;
   }
 
@@ -80,18 +104,37 @@ export class CommentsService {
 
     if (comment.authorId !== userId) {
       throw new ForbiddenException(
-        'Only the comment author can edit this comment',
+        "Only the comment author can edit this comment",
       );
     }
 
     const body = this.normalizeBody(dto.body);
-    const updated = await this.prisma.comment.update({
-      where: { id: comment.id },
-      data: { body },
-      include: COMMENT_INCLUDE,
+    const { updated, activity } = await this.prisma.$transaction(async (tx) => {
+      const updated = await tx.comment.update({
+        where: { id: comment.id },
+        data: { body },
+        include: COMMENT_INCLUDE,
+      });
+
+      const activity =
+        body !== comment.body
+          ? await this.activity.record(tx, {
+              workspaceId,
+              projectId,
+              issueId: issue.id,
+              actorId: userId,
+              type: ActivityType.COMMENT_UPDATED,
+              metadata: { commentId: comment.id, excerpt: excerpt(body) },
+            })
+          : null;
+
+      return { updated, activity };
     });
 
     this.realtime.emitCommentUpdated(projectId, issue.id, updated);
+    if (activity) {
+      this.realtime.emitActivityCreated(projectId, activity);
+    }
     return updated;
   }
 
@@ -110,19 +153,33 @@ export class CommentsService {
       requesterRole === WorkspaceRole.OWNER ||
       requesterRole === WorkspaceRole.ADMIN;
     if (comment.authorId !== requesterId && !canModerate) {
-      throw new ForbiddenException(
-        'You cannot delete this comment',
-      );
+      throw new ForbiddenException("You cannot delete this comment");
     }
 
-    await this.prisma.comment.delete({ where: { id: comment.id } });
+    const activity = await this.prisma.$transaction(async (tx) => {
+      await tx.comment.delete({ where: { id: comment.id } });
+
+      return this.activity.record(tx, {
+        workspaceId,
+        projectId,
+        issueId: issue.id,
+        actorId: requesterId,
+        type: ActivityType.COMMENT_DELETED,
+        metadata: {
+          commentId: comment.id,
+          excerpt: excerpt(comment.body),
+        },
+      });
+    });
+
     this.realtime.emitCommentDeleted(projectId, issue.id, comment.id);
+    this.realtime.emitActivityCreated(projectId, activity);
   }
 
   private normalizeBody(body: string): string {
     const trimmed = body.trim();
     if (!trimmed) {
-      throw new BadRequestException('Comment body cannot be empty');
+      throw new BadRequestException("Comment body cannot be empty");
     }
     return trimmed;
   }
@@ -138,7 +195,7 @@ export class CommentsService {
     });
 
     if (!project) {
-      throw new NotFoundException('Project not found');
+      throw new NotFoundException("Project not found");
     }
 
     const issue = await this.prisma.issue.findFirst({
@@ -147,7 +204,7 @@ export class CommentsService {
     });
 
     if (!issue) {
-      throw new NotFoundException('Issue not found');
+      throw new NotFoundException("Issue not found");
     }
 
     return issue;
@@ -156,11 +213,11 @@ export class CommentsService {
   private async getCommentOrThrow(issueId: string, commentId: string) {
     const comment = await this.prisma.comment.findFirst({
       where: { id: commentId, issueId },
-      select: { id: true, authorId: true },
+      select: { id: true, authorId: true, body: true },
     });
 
     if (!comment) {
-      throw new NotFoundException('Comment not found');
+      throw new NotFoundException("Comment not found");
     }
 
     return comment;
