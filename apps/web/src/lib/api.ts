@@ -1,5 +1,7 @@
 import { tokenStore } from "./tokens";
 import type {
+  ActivityListResult,
+  ActivityType,
   AuthResult,
   Comment,
   CommentListResult,
@@ -304,12 +306,40 @@ export const commentsApi = {
     ),
 };
 
-export const issuesApi = {
+export type ActivityListQuery = {
+  issueId?: string;
+  type?: ActivityType;
+  take?: number;
+  skip?: number;
+};
+
+function activityQueryString(
+  query: Omit<ActivityListQuery, "issueId">,
+): string {
+  const params = new URLSearchParams();
+  if (query.type) params.set("type", query.type);
+  if (query.take !== undefined) params.set("take", String(query.take));
+  if (query.skip !== undefined) params.set("skip", String(query.skip));
+  const value = params.toString();
+  return value ? `?${value}` : "";
+}
+
+export const activityApi = {
   list: (
     workspaceId: string,
     projectId: string,
-    query: IssueListQuery = {},
-  ) =>
+    query: ActivityListQuery = {},
+  ) => {
+    const { issueId, ...rest } = query;
+    const base = issueId
+      ? `/workspaces/${workspaceId}/projects/${projectId}/issues/${issueId}/activity`
+      : `/workspaces/${workspaceId}/projects/${projectId}/activity`;
+    return apiFetch<ActivityListResult>(`${base}${activityQueryString(rest)}`);
+  },
+};
+
+export const issuesApi = {
+  list: (workspaceId: string, projectId: string, query: IssueListQuery = {}) =>
     apiFetch<IssueListResult>(
       `/workspaces/${workspaceId}/projects/${projectId}/issues${issueQueryString(
         query,

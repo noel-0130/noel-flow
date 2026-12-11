@@ -18,13 +18,15 @@ import {
 } from "@/components/ui";
 import {
   ApiError,
+  activityApi,
   commentsApi,
   issuesApi,
   projectsApi,
   workspacesApi,
 } from "@/lib/api";
+import { describeActivity } from "@/lib/activity";
 import { useAuth } from "@/lib/auth-context";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatDateTime } from "@/lib/format";
 import { createProjectSocket } from "@/lib/realtime";
 import {
   ISSUE_PRIORITIES,
@@ -38,6 +40,7 @@ import {
   issueTypeTones,
 } from "@/lib/issues";
 import type {
+  Activity,
   Comment,
   Issue,
   IssuePriority,
@@ -132,6 +135,11 @@ export default function ProjectIssuesPage() {
   const [commentActionError, setCommentActionError] = useState<string | null>(
     null,
   );
+
+  const [activities, setActivities] = useState<Activity[]>([]);
+  const [activitiesLoading, setActivitiesLoading] = useState(false);
+  const [activitiesError, setActivitiesError] = useState<string | null>(null);
+  const [activitiesReloadKey, setActivitiesReloadKey] = useState(0);
 
   const [deleteTarget, setDeleteTarget] = useState<Issue | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -301,6 +309,19 @@ export default function ProjectIssuesPage() {
       },
     );
 
+    socket.on(
+      "activity:created",
+      (payload: { projectId: string; activity: Activity }) => {
+        if (payload.projectId !== projectId) return;
+        if (selectedIdRef.current !== payload.activity.issueId) return;
+        setActivities((items) =>
+          items.some((item) => item.id === payload.activity.id)
+            ? items
+            : [payload.activity, ...items],
+        );
+      },
+    );
+
     socket.connect();
 
     return () => {
@@ -339,6 +360,33 @@ export default function ProjectIssuesPage() {
       active = false;
     };
   }, [workspaceId, projectId, selectedId, commentsReloadKey]);
+
+  useEffect(() => {
+    if (!selectedId) return;
+    let active = true;
+
+    activityApi
+      .list(workspaceId, projectId, { issueId: selectedId })
+      .then((result) => {
+        if (!active) return;
+        setActivities(result.items);
+        setActivitiesError(null);
+      })
+      .catch((err) => {
+        if (active) {
+          setActivitiesError(
+            err instanceof ApiError ? err.message : "Failed to load activity",
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setActivitiesLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [workspaceId, projectId, selectedId, activitiesReloadKey]);
 
   function refreshIssues() {
     setIssuesLoading(true);
@@ -392,12 +440,9 @@ export default function ProjectIssuesPage() {
     );
 
     try {
-      const updated = await issuesApi.update(
-        workspaceId,
-        projectId,
-        issue.id,
-        { status },
-      );
+      const updated = await issuesApi.update(workspaceId, projectId, issue.id, {
+        status,
+      });
       setIssues((items) =>
         items.map((item) => (item.id === updated.id ? updated : item)),
       );
@@ -480,6 +525,9 @@ export default function ProjectIssuesPage() {
     setCommentFormError(null);
     setEditingCommentId(null);
     setCommentActionError(null);
+    setActivities([]);
+    setActivitiesLoading(true);
+    setActivitiesError(null);
   }
 
   function upsertComment(comment: Comment) {
@@ -506,6 +554,12 @@ export default function ProjectIssuesPage() {
     setCommentsLoading(true);
     setCommentsError(null);
     setCommentsReloadKey((value) => value + 1);
+  }
+
+  function retryActivities() {
+    setActivitiesLoading(true);
+    setActivitiesError(null);
+    setActivitiesReloadKey((value) => value + 1);
   }
 
   async function handleCreateComment() {
@@ -573,12 +627,7 @@ export default function ProjectIssuesPage() {
     setCommentActionError(null);
 
     try {
-      await commentsApi.remove(
-        workspaceId,
-        projectId,
-        selected.id,
-        comment.id,
-      );
+      await commentsApi.remove(workspaceId, projectId, selected.id, comment.id);
       setComments((items) => items.filter((item) => item.id !== comment.id));
     } catch (err) {
       setCommentActionError(
@@ -650,10 +699,10 @@ export default function ProjectIssuesPage() {
   const canDelete = role === "OWNER" || role === "ADMIN";
   const hasFilters = Boolean(
     applied.status ||
-      applied.priority ||
-      applied.type ||
-      applied.assigneeId ||
-      applied.q,
+    applied.priority ||
+    applied.type ||
+    applied.assigneeId ||
+    applied.q,
   );
   const projectKey = project?.key ?? "";
 
@@ -860,16 +909,14 @@ export default function ProjectIssuesPage() {
 
           {issuesLoading ? (
             <Spinner
-              label={view === "board" ? "Loading board..." : "Loading issues..."}
+              label={
+                view === "board" ? "Loading board..." : "Loading issues..."
+              }
             />
           ) : issuesError ? (
             <Card className="flex flex-col items-start gap-3 p-5">
               <ErrorText>{issuesError}</ErrorText>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={refreshIssues}
-              >
+              <Button variant="secondary" size="sm" onClick={refreshIssues}>
                 Try again
               </Button>
             </Card>
@@ -967,7 +1014,9 @@ export default function ProjectIssuesPage() {
             </>
           ) : issues.length === 0 ? (
             <EmptyState
-              title={hasFilters ? "No issues match these filters" : "No issues yet"}
+              title={
+                hasFilters ? "No issues match these filters" : "No issues yet"
+              }
               description={
                 hasFilters
                   ? "Adjust or reset the filters to see more issues."
@@ -975,7 +1024,11 @@ export default function ProjectIssuesPage() {
               }
               action={
                 hasFilters ? (
-                  <Button variant="secondary" size="sm" onClick={handleResetFilters}>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={handleResetFilters}
+                  >
                     Reset filters
                   </Button>
                 ) : (
@@ -1046,9 +1099,7 @@ export default function ProjectIssuesPage() {
                 <Button
                   variant="secondary"
                   size="sm"
-                  disabled={
-                    skip + issues.length >= total || issuesLoading
-                  }
+                  disabled={skip + issues.length >= total || issuesLoading}
                   onClick={() => goToPage(skip + PAGE_SIZE)}
                 >
                   Next
@@ -1068,11 +1119,7 @@ export default function ProjectIssuesPage() {
             <Button variant="secondary" onClick={() => setCreateOpen(false)}>
               Cancel
             </Button>
-            <Button
-              type="submit"
-              form="create-issue-form"
-              disabled={creating}
-            >
+            <Button type="submit" form="create-issue-form" disabled={creating}>
               {creating ? "Creating..." : "Create issue"}
             </Button>
           </>
@@ -1181,9 +1228,7 @@ export default function ProjectIssuesPage() {
       <Modal
         open={selected !== null}
         title={
-          selected
-            ? `Issue ${projectKey}-${selected.number}`
-            : "Issue details"
+          selected ? `Issue ${projectKey}-${selected.number}` : "Issue details"
         }
         onClose={() => setSelected(null)}
         footer={
@@ -1205,11 +1250,7 @@ export default function ProjectIssuesPage() {
             <Button variant="secondary" onClick={() => setSelected(null)}>
               Cancel
             </Button>
-            <Button
-              type="submit"
-              form="edit-issue-form"
-              disabled={saving}
-            >
+            <Button type="submit" form="edit-issue-form" disabled={saving}>
               {saving ? "Saving..." : "Save changes"}
             </Button>
           </>
@@ -1222,100 +1263,100 @@ export default function ProjectIssuesPage() {
               className="space-y-4"
               onSubmit={handleUpdateIssue}
             >
-            <p className="text-xs text-zinc-400">
-              Reported by {selected.reporter.email} · Created{" "}
-              {formatDate(selected.createdAt)}
-            </p>
-            <div className="space-y-1.5">
-              <Label htmlFor="edit-title">Title</Label>
-              <Input
-                id="edit-title"
-                required
-                maxLength={200}
-                value={editTitle}
-                onChange={(event) => setEditTitle(event.target.value)}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="edit-description">Description</Label>
-              <Textarea
-                id="edit-description"
-                rows={5}
-                maxLength={5000}
-                value={editDescription}
-                onChange={(event) => setEditDescription(event.target.value)}
-              />
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
+              <p className="text-xs text-zinc-400">
+                Reported by {selected.reporter.email} · Created{" "}
+                {formatDate(selected.createdAt)}
+              </p>
               <div className="space-y-1.5">
-                <Label htmlFor="edit-status">Status</Label>
-                <Select
-                  id="edit-status"
-                  className="w-full"
-                  value={editStatus}
-                  onChange={(event) =>
-                    setEditStatus(event.target.value as IssueStatus)
-                  }
-                >
-                  {ISSUE_STATUSES.map((status) => (
-                    <option key={status} value={status}>
-                      {issueStatusLabels[status]}
-                    </option>
-                  ))}
-                </Select>
+                <Label htmlFor="edit-title">Title</Label>
+                <Input
+                  id="edit-title"
+                  required
+                  maxLength={200}
+                  value={editTitle}
+                  onChange={(event) => setEditTitle(event.target.value)}
+                />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="edit-priority">Priority</Label>
-                <Select
-                  id="edit-priority"
-                  className="w-full"
-                  value={editPriority}
-                  onChange={(event) =>
-                    setEditPriority(event.target.value as IssuePriority)
-                  }
-                >
-                  {ISSUE_PRIORITIES.map((priority) => (
-                    <option key={priority} value={priority}>
-                      {issuePriorityLabels[priority]}
-                    </option>
-                  ))}
-                </Select>
+                <Label htmlFor="edit-description">Description</Label>
+                <Textarea
+                  id="edit-description"
+                  rows={5}
+                  maxLength={5000}
+                  value={editDescription}
+                  onChange={(event) => setEditDescription(event.target.value)}
+                />
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="edit-type">Type</Label>
-                <Select
-                  id="edit-type"
-                  className="w-full"
-                  value={editType}
-                  onChange={(event) =>
-                    setEditType(event.target.value as IssueType)
-                  }
-                >
-                  {ISSUE_TYPES.map((type) => (
-                    <option key={type} value={type}>
-                      {issueTypeLabels[type]}
-                    </option>
-                  ))}
-                </Select>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="edit-status">Status</Label>
+                  <Select
+                    id="edit-status"
+                    className="w-full"
+                    value={editStatus}
+                    onChange={(event) =>
+                      setEditStatus(event.target.value as IssueStatus)
+                    }
+                  >
+                    {ISSUE_STATUSES.map((status) => (
+                      <option key={status} value={status}>
+                        {issueStatusLabels[status]}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="edit-priority">Priority</Label>
+                  <Select
+                    id="edit-priority"
+                    className="w-full"
+                    value={editPriority}
+                    onChange={(event) =>
+                      setEditPriority(event.target.value as IssuePriority)
+                    }
+                  >
+                    {ISSUE_PRIORITIES.map((priority) => (
+                      <option key={priority} value={priority}>
+                        {issuePriorityLabels[priority]}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="edit-type">Type</Label>
+                  <Select
+                    id="edit-type"
+                    className="w-full"
+                    value={editType}
+                    onChange={(event) =>
+                      setEditType(event.target.value as IssueType)
+                    }
+                  >
+                    {ISSUE_TYPES.map((type) => (
+                      <option key={type} value={type}>
+                        {issueTypeLabels[type]}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="edit-assignee">Assignee</Label>
+                  <Select
+                    id="edit-assignee"
+                    className="w-full"
+                    value={editAssignee}
+                    onChange={(event) => setEditAssignee(event.target.value)}
+                  >
+                    <option value="">Unassigned</option>
+                    {members.map((member) => (
+                      <option key={member.user.id} value={member.user.id}>
+                        {member.user.email}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="edit-assignee">Assignee</Label>
-                <Select
-                  id="edit-assignee"
-                  className="w-full"
-                  value={editAssignee}
-                  onChange={(event) => setEditAssignee(event.target.value)}
-                >
-                  <option value="">Unassigned</option>
-                  {members.map((member) => (
-                    <option key={member.user.id} value={member.user.id}>
-                      {member.user.email}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-            </div>
-            {editError ? <ErrorText>{editError}</ErrorText> : null}
+              {editError ? <ErrorText>{editError}</ErrorText> : null}
             </form>
 
             <div className="space-y-3 border-t border-zinc-200 pt-4">
@@ -1323,9 +1364,7 @@ export default function ProjectIssuesPage() {
                 <h3 className="text-sm font-semibold text-zinc-900">
                   Comments
                 </h3>
-                <span className="text-xs text-zinc-400">
-                  {comments.length}
-                </span>
+                <span className="text-xs text-zinc-400">{comments.length}</span>
               </div>
 
               {commentsLoading ? (
@@ -1333,11 +1372,7 @@ export default function ProjectIssuesPage() {
               ) : commentsError ? (
                 <div className="space-y-2">
                   <ErrorText>{commentsError}</ErrorText>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={retryComments}
-                  >
+                  <Button variant="secondary" size="sm" onClick={retryComments}>
                     Try again
                   </Button>
                 </div>
@@ -1456,6 +1491,53 @@ export default function ProjectIssuesPage() {
                   {commentSubmitting ? "Posting..." : "Comment"}
                 </Button>
               </div>
+            </div>
+
+            <div className="space-y-3 border-t border-zinc-200 pt-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-semibold text-zinc-900">
+                  Activity
+                </h3>
+                <span className="text-xs text-zinc-400">
+                  {activities.length}
+                </span>
+              </div>
+
+              {activitiesLoading ? (
+                <p className="text-xs text-zinc-400">Loading activity...</p>
+              ) : activitiesError ? (
+                <div className="space-y-2">
+                  <ErrorText>{activitiesError}</ErrorText>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={retryActivities}
+                  >
+                    Try again
+                  </Button>
+                </div>
+              ) : activities.length === 0 ? (
+                <p className="text-xs text-zinc-400">No activity yet.</p>
+              ) : (
+                <ul className="space-y-2">
+                  {activities.map((activity) => (
+                    <li
+                      key={activity.id}
+                      className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs"
+                    >
+                      <span className="font-medium text-zinc-700">
+                        {activity.actor.email}
+                      </span>
+                      <span className="text-zinc-600">
+                        {describeActivity(activity)}
+                      </span>
+                      <span className="text-[11px] text-zinc-400">
+                        {formatDateTime(activity.createdAt)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           </div>
         ) : null}

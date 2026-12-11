@@ -2,11 +2,7 @@ export type GlobalRole = "USER" | "ADMIN";
 export type WorkspaceRole = "OWNER" | "ADMIN" | "MEMBER";
 
 export type IssueStatus =
-  | "BACKLOG"
-  | "TODO"
-  | "IN_PROGRESS"
-  | "IN_REVIEW"
-  | "DONE";
+  "BACKLOG" | "TODO" | "IN_PROGRESS" | "IN_REVIEW" | "DONE";
 
 export type IssuePriority = "LOW" | "MEDIUM" | "HIGH" | "URGENT";
 
@@ -111,6 +107,49 @@ export type Comment = {
 
 export type CommentListResult = {
   items: Comment[];
+  total: number;
+  take: number;
+  skip: number;
+};
+
+export type ActivityType =
+  | "ISSUE_CREATED"
+  | "ISSUE_UPDATED"
+  | "COMMENT_CREATED"
+  | "COMMENT_UPDATED"
+  | "COMMENT_DELETED";
+
+export type ActivityChangeField =
+  "title" | "description" | "status" | "priority" | "type" | "assignee";
+
+export type ActivityChange = {
+  field: ActivityChangeField;
+  from?: string | null;
+  to?: string | null;
+};
+
+export type ActivityMetadata = {
+  number?: number;
+  title?: string;
+  changes?: ActivityChange[];
+  commentId?: string;
+  excerpt?: string;
+};
+
+export type Activity = {
+  id: string;
+  workspaceId: string;
+  projectId: string;
+  issueId: string;
+  actorId: string;
+  type: ActivityType;
+  metadata: ActivityMetadata;
+  createdAt: string;
+  actor: IssueUser;
+};
+
+export type ActivityListResult = {
+  items: Activity[];
   total: number;
   take: number;
   skip: number;
