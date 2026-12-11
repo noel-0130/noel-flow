@@ -1,0 +1,8 @@
+-- AlterEnum
+ALTER TYPE "ActivityType" ADD VALUE 'COMMENT_CREATED';
+
+-- AlterEnum
+ALTER TYPE "ActivityType" ADD VALUE 'COMMENT_UPDATED';
+
+-- AlterEnum
+ALTER TYPE "ActivityType" ADD VALUE 'COMMENT_DELETED';
