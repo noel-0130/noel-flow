@@ -97,7 +97,7 @@
 
 ## Known Limitations
 
-- Issue tracking, Kanban board, scoped realtime updates, and issue comments are implemented; activity feed and notifications are not implemented yet.
+- Issue tracking, Kanban board, scoped realtime updates, issue comments, and the activity feed are implemented; in-app notifications are not implemented yet.
 - The workspace settings UI renames by name only; slug editing is API-only.
 - Workspace roles are `OWNER`/`ADMIN`/`MEMBER`; global `USER`/`ADMIN` remains for account-level authorization.
 - Adding a member requires an existing account (email lookup); there are no pending invitations, email delivery, or ownership transfer yet.

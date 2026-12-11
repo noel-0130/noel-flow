@@ -2,7 +2,7 @@
 
 ## Status
 
-DevFlow is implemented through Phase 8 (collaboration): comments are complete; activity feed and notifications are still pending. This document describes the **current** local setup. See `docs/development/STATUS.md` for detailed progress, decisions, and known limitations.
+DevFlow is implemented through Phase 8 (collaboration): comments and the activity feed are complete; in-app notifications are still pending. This document describes the **current** local setup. See `docs/development/STATUS.md` for detailed progress, decisions, and known limitations.
 
 ## Required Tools
 
