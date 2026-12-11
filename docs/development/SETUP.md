@@ -2,7 +2,7 @@
 
 ## Status
 
-DevFlow is implemented through Phase 8 (collaboration): comments and the activity feed are complete; in-app notifications are still pending. This document describes the **current** local setup. See `docs/development/STATUS.md` for detailed progress, decisions, and known limitations.
+DevFlow is implemented through Phase 8 (collaboration): comments, activity feed, and in-app notifications are implemented. This document describes the **current** local setup. See `docs/development/STATUS.md` for detailed progress, decisions, and known limitations.
 
 ## Required Tools
 
@@ -61,8 +61,8 @@ pnpm install --frozen-lockfile
 
 - Schema: `apps/api/prisma/schema.prisma`
 - Migrations: `apps/api/prisma/migrations/`
-- Applied to the dev database: `init_user`, `auth_refresh_tokens`, `workspaces_projects`, `issues`, `comments`, `activity`, `add_comment_activity_types`.
-- Models: `User`, `RefreshToken`, `Workspace`, `WorkspaceMember`, `Project`, `Issue`, `Comment`, `Activity`.
+- Applied to the dev database: `init_user`, `auth_refresh_tokens`, `workspaces_projects`, `issues`, `comments`, `activity`, `add_comment_activity_types`, `20261211031210_notifications`.
+- Models: `User`, `RefreshToken`, `Workspace`, `WorkspaceMember`, `Project`, `Issue`, `Comment`, `Activity`, `Notification`.
 
 Use the shared dev database carefully:
 
@@ -123,9 +123,10 @@ Verified on Node `v22.23.4` / pnpm `9.15.9`:
 
 - `pnpm install --frozen-lockfile` (pass)
 - `prisma validate` and `prisma generate` (pass)
-- `prisma migrate status` (7 migrations, up to date), `prisma migrate deploy` (no pending), `prisma migrate diff` (no difference)
-- API: `test` 93/93 pass, `typecheck` and `build` pass
+- `prisma migrate status` (8 migrations, up to date), `prisma migrate deploy` (no pending), `prisma migrate diff` (no difference)
+- API: `test` 98/98 pass, `typecheck` and `build` pass
 - Web: `lint`, `typecheck`, and `next build --webpack` pass
+- Notifications: `20261211031210_notifications` applied to dev DB; API + Socket.IO smoke test passed (assignment/status/comment notifications, unread/read-all, auth checks; test data cleaned up)
 - API lint is **not** passing: the ESLint config is not wired yet
 
 ## Known Environment Caveats
