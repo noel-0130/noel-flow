@@ -1,15 +1,18 @@
 # DevFlow — Development Status
 
 ## Project
+
 - **Name:** DevFlow
 - **Phase:** Phase 8 — Collaboration (in progress: comments complete)
 - **Last updated:** 2026-12-11
 
 ## Current Implementation Status
-- **Implemented:** Repo/docs foundation; monorepo baseline (pnpm/turbo/shared configs); minimal `apps/web` (Next.js + TS + Tailwind) and `apps/api` (NestJS + TS) initialized; basic health-check communication (`GET /health` + web status fetch); Prisma foundation in `apps/api` (Prisma schema datasource/generator, `PrismaModule/PrismaService`, env placeholder/scripts); auth (`User` model with global `Role`, register/login/refresh/logout/me endpoints, JWT access tokens, rotating hashed refresh tokens with revocation, bcrypt hashing, `@Roles`/`RolesGuard`, DTO validation, global `ValidationPipe`); workspaces/projects backend (`Workspace`, `WorkspaceMember` with `WorkspaceRole`, `Project` models; workspace CRUD + members, nested project CRUD, membership + role authorization; workspace member management: add existing user by email, change member role, remove member, with OWNER/ADMIN rules); issue tracking backend (`Issue` model with `IssueStatus`/`IssuePriority`/`IssueType`, per-project atomic numbering via `Project.issueCounter`, nested issue CRUD under projects, filters/search/pagination, assignee membership validation, reporter tracking, OWNER/ADMIN issue deletion). Migrations `init_user`, `auth_refresh_tokens`, `workspaces_projects`, `issues`, `comments` applied to the dev database (Render Postgres); auth, workspace/project, member-management, and issue flows smoke-tested. Web UI (`apps/web`): login/register with client auth provider and token auto-refresh, protected app shell, workspaces list/create/detail, project create/edit/delete, member list/add/role-change/remove, workspace rename/delete, and a project issue page (list with status/priority/type/assignee/search filters + pagination, create/edit modals, role-gated delete) plus a List/Board toggle with a Kanban board (columns by issue status, native drag-and-drop moves with optimistic updates/rollback); Socket.IO realtime gateway (JWT handshake auth, project rooms with membership checks, scoped `issue:created`/`issue:updated`/`issue:deleted` events) with a web live indicator and live board/list updates — all with loading/empty/error states; issue comments (author-attributed, member-visible, oldest-first list, create/edit by author, delete by author or OWNER/ADMIN, realtime `comment:created`/`comment:updated`/`comment:deleted` events, comments UI inside the issue modal). `Activity` model/enum and the `activity` + `add_comment_activity_types` migrations are restored and match the dev database (schema only — no activity API/UI yet).
-- **Not implemented:** Email-based invites/pending invitations, ownership transfer, Activity feed and notifications (comments done; Phase 8 continues), password reset/email verification, Socket.IO Redis adapter for multi-instance scaling, background jobs, CI, Docker runtime.
+
+- **Implemented:** Repo/docs foundation; monorepo baseline (pnpm/turbo/shared configs); minimal `apps/web` (Next.js + TS + Tailwind) and `apps/api` (NestJS + TS) initialized; basic health-check communication (`GET /health` + web status fetch); Prisma foundation in `apps/api` (Prisma schema datasource/generator, `PrismaModule/PrismaService`, env placeholder/scripts); auth (`User` model with global `Role`, register/login/refresh/logout/me endpoints, JWT access tokens, rotating hashed refresh tokens with revocation, bcrypt hashing, `@Roles`/`RolesGuard`, DTO validation, global `ValidationPipe`); workspaces/projects backend (`Workspace`, `WorkspaceMember` with `WorkspaceRole`, `Project` models; workspace CRUD + members, nested project CRUD, membership + role authorization; workspace member management: add existing user by email, change member role, remove member, with OWNER/ADMIN rules); issue tracking backend (`Issue` model with `IssueStatus`/`IssuePriority`/`IssueType`, per-project atomic numbering via `Project.issueCounter`, nested issue CRUD under projects, filters/search/pagination, assignee membership validation, reporter tracking, OWNER/ADMIN issue deletion). Migrations `init_user`, `auth_refresh_tokens`, `workspaces_projects`, `issues`, `comments` applied to the dev database (Render Postgres); auth, workspace/project, member-management, and issue flows smoke-tested. Web UI (`apps/web`): login/register with client auth provider and token auto-refresh, protected app shell, workspaces list/create/detail, project create/edit/delete, member list/add/role-change/remove, workspace rename/delete, and a project issue page (list with status/priority/type/assignee/search filters + pagination, create/edit modals, role-gated delete) plus a List/Board toggle with a Kanban board (columns by issue status, native drag-and-drop moves with optimistic updates/rollback); Socket.IO realtime gateway (JWT handshake auth, project rooms with membership checks, scoped `issue:created`/`issue:updated`/`issue:deleted` events) with a web live indicator and live board/list updates — all with loading/empty/error states; issue comments (author-attributed, member-visible, oldest-first list, create/edit by author, delete by author or OWNER/ADMIN, realtime `comment:created`/`comment:updated`/`comment:deleted` events, comments UI inside the issue modal). Activity log/feed (issue/comment events with actor + change metadata, transactional writes, project and per-issue endpoints with type filters/pagination, scoped `activity:created` realtime events, and a live issue-modal activity timeline). `Activity` model/enum and the `activity` + `add_comment_activity_types` migrations match the dev database.
+- **Not implemented:** Email-based invites/pending invitations, ownership transfer, in-app notifications (activity feed done; Phase 8 continues), password reset/email verification, Socket.IO Redis adapter for multi-instance scaling, background jobs, CI, Docker runtime.
 
 ## Completed Tasks
+
 - [x] Inspect existing repository state and preserve existing files.
 - [x] Create root `AGENTS.md` with permanent project/agent rules.
 - [x] Create 12 modular OpenCode skills under `.opencode/skills/`.
@@ -64,21 +67,27 @@
 - [x] Verify comments increment: API tests/typecheck/build, web lint/typecheck/`next build --webpack`, and Socket.IO smoke (create/update/delete broadcasts, 403 edit/delete by non-author, owner moderation, blank-body 400); test data removed.
 - [x] Reconcile repo with the dev DB: restore `Activity` model/enum plus additive `activity` and `add_comment_activity_types` migrations (0 activity rows, schema-only); `prisma migrate status`/`deploy` clean and `prisma migrate diff` reports no difference.
 - [x] Refresh `docs/development/SETUP.md` to current setup; verify on Node 22.23.4 / pnpm 9.15.9 (API 85/85 tests, typecheck/build; web lint/typecheck/`next build --webpack`).
+- [x] Add Phase 8 activity feed backend: `ActivityService`/controller with project and per-issue listing (type filter, pagination, workspace/project/issue scoping), transactional logging for issue create/update and comment create/update/delete, and scoped `activity:created` realtime emissions.
+- [x] Add activity feed tests (service scoping/pagination, issue/comment logging with no-op skips, gateway emission); 93/93 API tests pass; typecheck/build pass.
+- [x] Add web activity timeline to the issue modal (loading/empty/error/retry states, live `activity:created` updates); web lint/typecheck/`next build --webpack` pass.
+- [x] Smoke test activity feed (issue create/update, comment create/edit/delete, type filter, 401/403/404 cases); test data cleanly removed.
 
 ## Pending Tasks (planned roadmap)
+
 - [ ] Phase 2 follow-up: decide default web build bundler (`next build --webpack` verified; Turbopack build hit OS symlink error in this environment).
 - [x] Phase 3 follow-up: set real `DATABASE_URL` (user-managed) and apply the initial `init_user` Prisma migration.
 - [x] Phase 4: Authentication and authorization (core: register/login/refresh/logout/me, rotating refresh tokens, global roles + guard).
 - [x] Phase 5: Workspace and project management (backend + web UI: auth, workspaces, projects, members, settings).
 - [x] Phase 6: Issue tracking (backend + project issue web UI).
 - [x] Phase 7: Kanban boards and real-time updates (backend + web board/realtime UI).
-- [ ] Phase 8: Collaboration (comments complete; activity feed and notifications pending).
+- [ ] Phase 8: Collaboration (comments and activity feed complete; in-app notifications pending).
 - [ ] Phase 9: Testing and monitoring (Jest/Playwright/Sentry).
 - [ ] Phase 10: Dockerization (deferred until designated phase/explicit request).
 - [ ] Phase 11: CI/CD (GitHub Actions).
 - [ ] Phase 12: Production deployment.
 
 ## Important Technical Decisions
+
 - Stack baseline: Next.js + TS + Tailwind + shadcn/ui; NestJS + TS REST + Socket.IO; PostgreSQL + Prisma; Redis + BullMQ; Jest + Playwright + Sentry; pnpm + Turborepo + GitHub Actions.
 - Monorepo structure planned (`apps/web`, `apps/api`, `packages/*`, `docs/*`, `tests/e2e`, `infrastructure/*`) but only phase-needed directories created.
 - Docker is intentionally deferred; no Dockerfiles/Compose until approved phase.
@@ -87,6 +96,7 @@
 - Prisma pinned to stable v6 in `apps/api`; migrations must be reviewed/approved before applying. Applied migrations via `migrate diff` + `migrate deploy` (no shadow DB required on managed Postgres).
 
 ## Known Limitations
+
 - Issue tracking, Kanban board, scoped realtime updates, and issue comments are implemented; activity feed and notifications are not implemented yet.
 - The workspace settings UI renames by name only; slug editing is API-only.
 - Workspace roles are `OWNER`/`ADMIN`/`MEMBER`; global `USER`/`ADMIN` remains for account-level authorization.
@@ -97,6 +107,7 @@
 - Realtime uses Socket.IO's in-memory adapter (single API instance); the Redis adapter is needed only when scaling to multiple instances.
 - The Kanban board loads up to 100 issues per project (pagination is list-view only); narrow filters to work with larger projects.
 - Comments are plain text (no mentions, attachments, or reactions); the issue modal lists up to the API default of 50 comments (no comment pagination in the UI yet).
+- Activity metadata stores field-level summaries (description edits record the field only, not old/new text); the issue modal shows the latest 50 activities, and no `ISSUE_DELETED` event exists (deleting an issue cascades its activity).
 - `@nestjs/jwt` v12 is ESM-only; Jest 29 cannot load it directly, so unit tests mock `@nestjs/jwt` (runtime unaffected).
 - Turbopack fails in this environment with `Invalid symlink: Invalid argument (os error 22)`; use `--webpack` for both `next build` and `next dev`.
 - In this sandbox, `next start`/`next dev` need `--hostname 127.0.0.1` (otherwise `os.networkInterfaces` fails with errno 13).
@@ -104,4 +115,5 @@
 - API lint script exists but ESLint config is not set up yet for `apps/api`.
 
 ## Next Recommended Task
-- Continue Phase 8: activity feed (immutable issue activity log) as the next increment, then in-app notifications.
+
+- Continue Phase 8: in-app notifications (assignment, status changes, and new comments) as the final collaboration increment.
