@@ -9,6 +9,7 @@ DevFlow is implemented through Phase 8 (collaboration): comments, activity feed,
 - **Node.js 22.x** — pinned to `22.23.4` in `.nvmrc`; `engines` is `>=22 <23`. Run `nvm use` before installing/running (Node 24/26 is not supported).
 - **pnpm 9.15.9** — pinned via `packageManager`; enable with `corepack enable` (or install the exact version).
 - **Git** — version control.
+- **Playwright** — `@playwright/test` (root dev dependency) for end-to-end tests; install the Chromium browser once with `pnpm exec playwright install chromium`.
 - **PostgreSQL** — a managed Render Postgres dev database configured through `DATABASE_URL`; no local Postgres required.
 - **Redis** — not used yet (Socket.IO uses the in-memory adapter; BullMQ is not implemented).
 - **Docker** — intentionally deferred; no Dockerfiles/Compose until the designated phase.
@@ -20,7 +21,8 @@ DevFlow is implemented through Phase 8 (collaboration): comments, activity feed,
 - `apps/web` — Next.js App Router + Tailwind CSS.
 - `packages/typescript-config`, `packages/eslint-config` — shared configs.
 - `docs/development` — `STATUS.md` and this file.
-- Not created yet: `packages/contracts`, `packages/api-client`, `tests/e2e`, `infrastructure`.
+- `tests/e2e` — Playwright end-to-end specs; `playwright.config.ts` lives at the repo root.
+- Not created yet: `packages/contracts`, `packages/api-client`, `infrastructure`.
 
 ## Environment Variables
 
@@ -106,6 +108,7 @@ pnpm --filter @devflow/web exec next dev --port 3000 --hostname 127.0.0.1
 Run targeted checks first, then broader suites:
 
 ```bash
+pnpm --filter @devflow/api lint
 pnpm --filter @devflow/api test
 pnpm --filter @devflow/api typecheck
 pnpm --filter @devflow/api build
@@ -115,23 +118,33 @@ pnpm --filter @devflow/web typecheck
 pnpm --filter @devflow/web exec next build --webpack
 ```
 
-Root Turborepo tasks also exist (`pnpm test`, `pnpm typecheck`, `pnpm build`, `pnpm lint`), but the API ESLint config is not wired yet, so `pnpm lint` fails for `apps/api` (see caveats).
+Root Turborepo tasks also exist (`pnpm test`, `pnpm typecheck`, `pnpm build`, `pnpm lint`); both `apps/api` and `apps/web` have an ESLint config, so `pnpm lint` runs for both.
+
+**End-to-end (Playwright):**
+
+```bash
+pnpm exec playwright install chromium   # once per machine
+pnpm test:e2e                           # runs tests/e2e via playwright.config.ts
+```
+
+`pnpm test:e2e` starts its own servers (API on `:3101`, web on `:3100`) and reuses `apps/api/.env`, so it connects to the same dev database as `DATABASE_URL`. Each run registers two throwaway users and creates a workspace; the spec deletes the workspace but not the users. Prefer a dedicated test database before running e2e repeatedly or in CI.
 
 ## Verification Note (2026-12-11)
 
-Verified on Node `v22.23.4` / pnpm `9.15.9`:
+Last verified on Node `v22.23.4` / pnpm `9.15.9` (the 2026-12-11 lint/test re-check ran on the sandbox default Node `v26.14.0`, which is outside the supported range):
 
 - `pnpm install --frozen-lockfile` (pass)
 - `prisma validate` and `prisma generate` (pass)
 - `prisma migrate status` (8 migrations, up to date), `prisma migrate deploy` (no pending), `prisma migrate diff` (no difference)
-- API: `test` 98/98 pass, `typecheck` and `build` pass
+- API: `lint` pass, `test` 98/98 pass, `typecheck` and `build` pass on a healthy install (a corrupted `node_modules/.../@nestjs/common/utils/forward-ref.util.d.ts` currently breaks local `typecheck`; reinstall to repair)
 - Web: `lint`, `typecheck`, and `next build --webpack` pass
 - Notifications: `20261211031210_notifications` applied to dev DB; API + Socket.IO smoke test passed (assignment/status/comment notifications, unread/read-all, auth checks; test data cleaned up)
-- API lint is **not** passing: the ESLint config is not wired yet
+- E2E: Playwright setup added (`playwright.config.ts`, `tests/e2e/notifications.spec.ts`); the last recorded run timed out at 60s, so the suite is not green yet
 
 ## Known Environment Caveats
 
 - Turbopack fails in this environment with `Invalid symlink ... (os error 22)`; use `--webpack` for both `next build` and `next dev`.
 - `next start`/`next dev` may need `--hostname 127.0.0.1` in the sandbox (otherwise `os.networkInterfaces` fails with errno 13).
 - The sandbox default Node version may be newer than the supported range; run `nvm use` first.
+- `next dev` rewrites `apps/web/next-env.d.ts` to import `.next/dev/types/...`, while `next build` writes `.next/types/...`; treat it as generated and re-run the relevant command instead of hand-editing it.
 - Realtime uses Socket.IO's in-memory adapter (single API instance). Redis is only needed once multiple instances are deployed.

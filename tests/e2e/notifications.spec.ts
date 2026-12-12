@@ -1,0 +1,134 @@
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+
+const apiBase = 'http://127.0.0.1:3101';
+const suffix = Date.now();
+const password = 'Password123!';
+const userA = { email: `e2e-owner-${suffix}@example.com`, password };
+const userB = { email: `e2e-member-${suffix}@example.com`, password };
+
+async function register(request: APIRequestContext, email: string) {
+  const res = await request.post(`${apiBase}/auth/register`, {
+    data: { email, password },
+  });
+  expect(res.status()).toBe(201);
+  return (await res.json()) as {
+    accessToken: string;
+    refreshToken: string;
+    user: { id: string; email: string };
+  };
+}
+
+async function loginUI(page: Page, email: string) {
+  await page.goto('/login');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill(password);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page).toHaveURL(/\/workspaces/);
+}
+
+async function openNotifications(page: Page) {
+  const menu = page.getByRole('button', { name: 'Refresh' });
+  if (await menu.isVisible().catch(() => false)) return;
+  await page.getByRole('button', { name: /Notifications/ }).click();
+  await expect(menu).toBeVisible();
+}
+
+test('core collaboration flow including in-app notifications', async ({ browser, request }) => {
+  const owner = await register(request, userA.email);
+  const member = await register(request, userB.email);
+
+  const ownerContext = await browser.newContext();
+  const memberContext = await browser.newContext();
+  const ownerPage = await ownerContext.newPage();
+  const memberPage = await memberContext.newPage();
+
+  let workspaceId: string | undefined;
+
+  try {
+    await loginUI(ownerPage, owner.user.email);
+    await loginUI(memberPage, member.user.email);
+
+    await ownerPage.getByLabel('Workspace name').fill(`E2E WS ${suffix}`);
+    await ownerPage.getByRole('button', { name: 'Create workspace' }).click();
+    await expect(ownerPage.getByRole('heading', { name: `E2E WS ${suffix}` })).toBeVisible();
+    workspaceId = ownerPage.url().split('/workspaces/')[1]?.split(/[/?#]/)[0];
+
+    await ownerPage.getByLabel('Name', { exact: true }).fill('Notifications Project');
+    await ownerPage.getByLabel('Key').fill(`E${String(suffix).slice(-4)}`);
+    await ownerPage.getByRole('button', { name: 'Create project' }).click();
+    await expect(ownerPage.getByText('Notifications Project')).toBeVisible();
+
+    await ownerPage.getByRole('link', { name: 'Members' }).click();
+    await ownerPage.getByLabel('Email').fill(member.user.email);
+    await ownerPage.getByRole('button', { name: 'Add member' }).click();
+    await expect(ownerPage.getByText(member.user.email)).toBeVisible();
+
+    await ownerPage.getByRole('link', { name: 'Back to workspace' }).click();
+    await ownerPage.getByRole('link', { name: 'Issues' }).click();
+    await expect(ownerPage.getByRole('heading', { name: /Notifications Project/ })).toBeVisible();
+
+    await ownerPage.getByRole('button', { name: 'New issue' }).click();
+    const createDialog = ownerPage.getByRole('dialog', { name: 'New issue' });
+    await createDialog.getByLabel('Title', { exact: true }).fill('Notify assignee');
+    await createDialog.locator('#create-assignee').selectOption(member.user.id);
+    await createDialog.getByRole('button', { name: 'Create issue' }).click();
+    await expect(ownerPage.getByRole('button', { name: /Notify assignee/ })).toBeVisible();
+
+    // Member sees assignment notification
+    await openNotifications(memberPage);
+    await expect(async () => {
+      await memberPage.getByRole('button', { name: 'Refresh' }).click();
+      await expect(memberPage.getByText(/assigned you to .*Notify assignee/)).toBeVisible();
+    }).toPass({ timeout: 15_000 });
+    await memberPage.keyboard.press('Escape');
+
+    // Member comments on issue
+    const projectUrl = ownerPage.url();
+    await memberPage.goto(projectUrl);
+    await memberPage.getByRole('button', { name: /Notify assignee/ }).click();
+    const memberIssueDialog = memberPage.getByRole('dialog', { name: /Issue / });
+    await memberIssueDialog.getByPlaceholder('Write a comment...').fill('Comment from member');
+    await memberIssueDialog.getByRole('button', { name: 'Comment', exact: true }).click();
+    await expect(memberIssueDialog.getByText('Comment from member')).toBeVisible();
+
+    // Owner sees comment notification
+    await openNotifications(ownerPage);
+    await expect(async () => {
+      await ownerPage.getByRole('button', { name: 'Refresh' }).click();
+      await expect(ownerPage.getByText(/commented on .*Notify assignee/)).toBeVisible();
+    }).toPass({ timeout: 15_000 });
+    await ownerPage.keyboard.press('Escape');
+
+    // Owner changes status -> member notified
+    await ownerPage.getByRole('button', { name: /Notify assignee/ }).click();
+    const ownerIssueDialog = ownerPage.getByRole('dialog', { name: /Issue / });
+    await ownerIssueDialog.locator('#edit-status').selectOption('IN_PROGRESS');
+    await ownerIssueDialog.getByRole('button', { name: 'Save changes' }).click();
+    await expect(ownerIssueDialog.getByRole('button', { name: 'Save changes' })).toBeEnabled();
+    await ownerIssueDialog.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(ownerIssueDialog).toBeHidden();
+
+    await openNotifications(memberPage);
+    await expect(async () => {
+      await memberPage.getByRole('button', { name: 'Refresh' }).click();
+      await expect(memberPage.getByText(/changed .*Notify assignee/)).toBeVisible();
+    }).toPass({ timeout: 15_000 });
+
+    // Mark all read (owner)
+    await openNotifications(ownerPage);
+    await ownerPage.getByRole('button', { name: 'Refresh' }).click();
+    const markAll = ownerPage.getByRole('button', { name: 'Mark all read' });
+    if (await markAll.isVisible()) {
+      await markAll.click();
+      await expect(ownerPage.getByRole('button', { name: 'Notifications', exact: true })).toBeVisible();
+    }
+  } finally {
+    if (workspaceId) {
+      await request.delete(`${apiBase}/workspaces/${workspaceId}`, {
+        headers: { Authorization: `Bearer ${owner.accessToken}` },
+      }).catch(() => {});
+    }
+    await ownerContext.close();
+    await memberContext.close();
+  }
+});

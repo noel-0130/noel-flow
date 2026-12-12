@@ -14,9 +14,11 @@
     "test": "turbo run test",
     "typecheck": "turbo run typecheck",
     "format": "prettier --check .",
-    "format:write": "prettier --write ."
+    "format:write": "prettier --write .",
+    "test:e2e": "playwright test"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "prettier": "^3.5.3",
     "turbo": "^2.5.8",
     "typescript": "^5.8.3"

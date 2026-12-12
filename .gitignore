@@ -158,3 +158,8 @@ vite.config.ts.timestamp-*
 
 # Local AI/tool state
 .opencode/worktree/
+
+# Playwright
+test-results/
+playwright-report/
+blob-report/
