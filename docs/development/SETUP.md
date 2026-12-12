@@ -60,8 +60,10 @@ cp apps/web/.env.example apps/web/.env.local
 ```bash
 nvm use                      # Node 22.23.4 from .nvmrc
 corepack enable              # provides pnpm 9.15.9
-pnpm install --frozen-lockfile
+pnpm install --frozen-lockfile   # also runs prisma generate via apps/api postinstall
 ```
+
+`apps/api` has a `postinstall` script that runs `prisma generate`, so the typed Prisma client exists after a fresh install (including CI) without a separate step.
 
 ## Database (Prisma)
 
