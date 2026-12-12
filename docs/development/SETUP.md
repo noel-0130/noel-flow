@@ -2,7 +2,7 @@
 
 ## Status
 
-DevFlow is implemented through Phase 8 (collaboration): comments, activity feed, and in-app notifications are implemented. This document describes the **current** local setup. See `docs/development/STATUS.md` for detailed progress, decisions, and known limitations.
+DevFlow is implemented through Phase 9 (testing and monitoring) and Phase 10 (Dockerization): comments, activity feed, in-app notifications, Jest unit/integration tests, Playwright e2e, Sentry instrumentation, and a Docker Compose stack. This document describes the **current** local setup. See `docs/development/STATUS.md` for detailed progress, decisions, and known limitations.
 
 ## Required Tools
 
@@ -12,7 +12,7 @@ DevFlow is implemented through Phase 8 (collaboration): comments, activity feed,
 - **Playwright** — `@playwright/test` (root dev dependency) for end-to-end tests; install the Chromium browser once with `pnpm exec playwright install chromium`.
 - **PostgreSQL** — a managed Render Postgres dev database configured through `DATABASE_URL`; no local Postgres required.
 - **Redis** — not used yet (Socket.IO uses the in-memory adapter; BullMQ is not implemented).
-- **Docker** — intentionally deferred; no Dockerfiles/Compose until the designated phase.
+- **Docker** — optional; the full db + api + web stack runs with `docker compose up --build` (see below). Local development can still run pnpm directly.
 
 ## Repository Layout
 
@@ -34,18 +34,24 @@ Never commit secrets. Both app env files are gitignored; keep `.env.example` fil
 - `CORS_ORIGIN` — allowed frontend origin (default `http://localhost:3000`); also used for Socket.IO CORS.
 - `DATABASE_URL` — PostgreSQL connection string (rendered by the Database provider). Prisma negotiates TLS by default; append `?sslmode=require` if you want TLS to be mandatory.
 - `JWT_SECRET` — long random value; required for JWT signing.
+- `SENTRY_DSN` — optional Sentry DSN; leave empty to disable error/tracing reporting.
+- `SENTRY_TRACES_SAMPLE_RATE` — optional tracing sample rate (default `0.2`).
 
 E2E-only (not required for normal dev):
 
 - `E2E_DATABASE_URL` — dedicated PostgreSQL URL for Playwright. `pnpm test:e2e` loads it from the gitignored `.env.e2e` (or the shell/CI), runs `prisma migrate deploy` against it, and points the API at it instead of the dev database.
 
-Not used yet: `REDIS_URL`, `SENTRY_DSN`, email/SMTP settings.
+Not used yet: `REDIS_URL`, email/SMTP settings.
 
 **Frontend (`apps/web/.env.local`):**
 
 - `NEXT_PUBLIC_API_URL` — backend base URL (default `http://localhost:3001`); Socket.IO connects to the same origin.
+- `NEXT_PUBLIC_SENTRY_DSN` — optional browser Sentry DSN; inlined into the client bundle at build time.
+- `NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE` — optional browser tracing sample rate (default `0.2`).
 
-Not used yet: `NEXT_PUBLIC_WS_URL` (separate realtime endpoint), Sentry DSN.
+Optional Sentry build settings (source map upload only): `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT`. Without a token the build skips upload and release creation.
+
+Not used yet: `NEXT_PUBLIC_WS_URL` (separate realtime endpoint).
 
 **First-time setup:**
 
@@ -109,6 +115,20 @@ Sandbox workaround: `next dev`/`next start` need `--hostname 127.0.0.1` here (se
 pnpm --filter @devflow/web exec next dev --port 3000 --hostname 127.0.0.1
 ```
 
+## Run with Docker Compose
+
+The whole stack (PostgreSQL + API + web) runs from the repository root:
+
+```bash
+docker compose up --build        # db :5432, api :3001, web :3000
+docker compose down              # add -v to drop the database volume
+```
+
+- Both images build from the repository root so pnpm `workspace:*` packages resolve.
+- The API container runs `prisma migrate deploy` before starting, so the Compose database is migrated automatically.
+- Compose uses local-only JWT secrets and database credentials; override them for anything shared.
+- Sentry is optional: set `SENTRY_DSN` (API) and `NEXT_PUBLIC_SENTRY_DSN` (web, inlined at build time) in the shell or a root `.env` file before `docker compose up --build`.
+
 ## Tests and Checks
 
 Run targeted checks first, then broader suites:
@@ -120,6 +140,7 @@ pnpm --filter @devflow/api typecheck
 pnpm --filter @devflow/api build
 
 pnpm --filter @devflow/web lint
+pnpm --filter @devflow/web test        # Jest + React Testing Library (jsdom)
 pnpm --filter @devflow/web typecheck
 pnpm --filter @devflow/web exec next build --webpack
 ```
@@ -156,7 +177,7 @@ cp .env.e2e.example .env.e2e   # set the same password in the URL
 
 `.github/workflows/ci.yml` runs on pushes to `main` and on pull requests:
 
-- `quality` — `pnpm lint`, `pnpm typecheck`, API Jest tests, and `next build --webpack`.
+- `quality` — `pnpm lint`, `pnpm typecheck`, API Jest tests, web Jest tests, and `next build --webpack`.
 - `e2e` — starts a `postgres:16` service container, runs the DB-backed API integration tests (`pnpm --filter @devflow/api test:integration`), then installs Chromium and runs `pnpm test:e2e` with `E2E_DATABASE_URL` pointing at it. The workflow falls back to that container URL; set a repository secret named `E2E_DATABASE_URL` to override it with a managed test database (integration tests will truncate that database between tests). On failure, Playwright traces/screenshots are uploaded as the `playwright-artifacts` artifact.
 
 `apps/web`'s `typecheck` script runs `next typegen` first, so route types exist on a clean checkout without a prior `next build`.
@@ -174,6 +195,7 @@ Last verified on Node `v22.23.4` / pnpm `9.15.9`; the 2026-12-11 and 2026-12-12 
 - E2E (2026-12-12): `pnpm test:e2e` passes against a local PostgreSQL test DB (`devflow_e2e`; 1 test, 15.5s; 35.1s total); 8 migrations applied, global teardown removed 2/2 e2e users, and the local DB has 0 `e2e-*@example.com` rows
 - API integration (2026-12-12): `pnpm --filter @devflow/api test:integration` passes 17/17 against the local `devflow_e2e` DB (real Nest HTTP stack + Prisma, mocked Socket.IO gateway); migrations applied once in global setup, and tables are truncated between tests
 - CI (2026-12-12): first GitHub run failed on a missing generated Prisma client; an `apps/api` `postinstall` (`prisma generate`) fixed it, and the next run passed both `quality` and `e2e` jobs
+- Sentry/Docker pass (2026-12-12): API `lint`, `typecheck`, `build`, and 164/164 tests pass; web `lint`, `typecheck`, `next build --webpack`, and 95/95 Jest tests pass; `docker compose config` validates (images were not rebuilt in this pass). Sentry was not verified against a live project (no DSN configured).
 
 ## Known Environment Caveats
 
