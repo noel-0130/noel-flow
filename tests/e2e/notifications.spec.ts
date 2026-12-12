@@ -90,6 +90,8 @@ test('core collaboration flow including in-app notifications', async ({ browser,
     await memberIssueDialog.getByPlaceholder('Write a comment...').fill('Comment from member');
     await memberIssueDialog.getByRole('button', { name: 'Comment', exact: true }).click();
     await expect(memberIssueDialog.getByText('Comment from member')).toBeVisible();
+    await memberIssueDialog.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(memberIssueDialog).toBeHidden();
 
     // Owner sees comment notification
     await openNotifications(ownerPage);
@@ -104,9 +106,12 @@ test('core collaboration flow including in-app notifications', async ({ browser,
     const ownerIssueDialog = ownerPage.getByRole('dialog', { name: /Issue / });
     await ownerIssueDialog.locator('#edit-status').selectOption('IN_PROGRESS');
     await ownerIssueDialog.getByRole('button', { name: 'Save changes' }).click();
-    await expect(ownerIssueDialog.getByRole('button', { name: 'Save changes' })).toBeEnabled();
-    await ownerIssueDialog.getByRole('button', { name: 'Close', exact: true }).click();
     await expect(ownerIssueDialog).toBeHidden();
+    await expect(
+      ownerPage
+        .getByRole('button', { name: /Notify assignee/ })
+        .getByText('In progress', { exact: true }),
+    ).toBeVisible();
 
     await openNotifications(memberPage);
     await expect(async () => {
@@ -123,12 +128,12 @@ test('core collaboration flow including in-app notifications', async ({ browser,
       await expect(ownerPage.getByRole('button', { name: 'Notifications', exact: true })).toBeVisible();
     }
   } finally {
+    await ownerContext.close();
+    await memberContext.close();
     if (workspaceId) {
       await request.delete(`${apiBase}/workspaces/${workspaceId}`, {
         headers: { Authorization: `Bearer ${owner.accessToken}` },
       }).catch(() => {});
     }
-    await ownerContext.close();
-    await memberContext.close();
   }
 });

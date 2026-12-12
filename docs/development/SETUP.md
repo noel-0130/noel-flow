@@ -35,6 +35,10 @@ Never commit secrets. Both app env files are gitignored; keep `.env.example` fil
 - `DATABASE_URL` — PostgreSQL connection string (rendered by the Database provider). Prisma negotiates TLS by default; append `?sslmode=require` if you want TLS to be mandatory.
 - `JWT_SECRET` — long random value; required for JWT signing.
 
+E2E-only (export in the shell or CI, not required for normal dev):
+
+- `E2E_DATABASE_URL` — optional dedicated PostgreSQL URL for Playwright. When set, `pnpm test:e2e` runs `prisma migrate deploy` against it and points the API at it instead of the dev database.
+
 Not used yet: `REDIS_URL`, `SENTRY_DSN`, email/SMTP settings.
 
 **Frontend (`apps/web/.env.local`):**
@@ -127,19 +131,19 @@ pnpm exec playwright install chromium   # once per machine
 pnpm test:e2e                           # runs tests/e2e via playwright.config.ts
 ```
 
-`pnpm test:e2e` starts its own servers (API on `:3101`, web on `:3100`) and reuses `apps/api/.env`, so it connects to the same dev database as `DATABASE_URL`. Each run registers two throwaway users and creates a workspace; the spec deletes the workspace but not the users. Prefer a dedicated test database before running e2e repeatedly or in CI.
+`pnpm test:e2e` starts its own servers (API on `:3101`, web on `:3100`) and by default reuses `apps/api/.env`, so it connects to the same dev database as `DATABASE_URL`. Each run registers `e2e-*@example.com` users and creates throwaway data; Playwright's global teardown removes their workspaces and users, so rows do not accumulate. For CI or repeated runs, set `E2E_DATABASE_URL` to a dedicated database (the suite migrates it and runs the API against it). The teardown refuses to run when `NODE_ENV=production`.
 
-## Verification Note (2026-12-11)
+## Verification Note (2026-12-11, updated 2026-12-12)
 
-Last verified on Node `v22.23.4` / pnpm `9.15.9` (the 2026-12-11 lint/test re-check ran on the sandbox default Node `v26.14.0`, which is outside the supported range):
+Last verified on Node `v22.23.4` / pnpm `9.15.9`; the 2026-12-11 and 2026-12-12 re-checks ran on the sandbox default Node `v26.14.0` (outside the supported range):
 
 - `pnpm install --frozen-lockfile` (pass)
 - `prisma validate` and `prisma generate` (pass)
 - `prisma migrate status` (8 migrations, up to date), `prisma migrate deploy` (no pending), `prisma migrate diff` (no difference)
-- API: `lint` pass, `test` 98/98 pass, `typecheck` and `build` pass on a healthy install (a corrupted `node_modules/.../@nestjs/common/utils/forward-ref.util.d.ts` currently breaks local `typecheck`; reinstall to repair)
+- API: `lint` pass, `test` 98/98 pass, `typecheck` and `build` pass on a healthy install (if `typecheck` reports a corrupted `node_modules/.../@nestjs/common/utils/forward-ref.util.d.ts`, reinstall to repair)
 - Web: `lint`, `typecheck`, and `next build --webpack` pass
 - Notifications: `20261211031210_notifications` applied to dev DB; API + Socket.IO smoke test passed (assignment/status/comment notifications, unread/read-all, auth checks; test data cleaned up)
-- E2E: Playwright setup added (`playwright.config.ts`, `tests/e2e/notifications.spec.ts`); the last recorded run timed out at 60s, so the suite is not green yet
+- E2E (2026-12-12): `pnpm test:e2e` passes (1 test, 35.7s); the modal scroll fix keeps the issue-dialog footer reachable, and global teardown removed 2/2 e2e users (0 `e2e-*@example.com` rows remain)
 
 ## Known Environment Caveats
 
