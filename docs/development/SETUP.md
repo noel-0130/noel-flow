@@ -163,7 +163,7 @@ Last verified on Node `v22.23.4` / pnpm `9.15.9`; the 2026-12-11 and 2026-12-12 
 - Web: `lint`, `typecheck`, and `next build --webpack` pass
 - Notifications: `20261211031210_notifications` applied to dev DB; API + Socket.IO smoke test passed (assignment/status/comment notifications, unread/read-all, auth checks; test data cleaned up)
 - E2E (2026-12-12): `pnpm test:e2e` passes against a local PostgreSQL test DB (`devflow_e2e`; 1 test, 15.5s; 35.1s total); 8 migrations applied, global teardown removed 2/2 e2e users, and the local DB has 0 `e2e-*@example.com` rows
-- CI prep (2026-12-12): root `pnpm lint` and `pnpm typecheck` pass (API + web via Turborepo); the GitHub Actions workflow itself has not run on GitHub yet
+- CI (2026-12-12): first GitHub run failed on a missing generated Prisma client; an `apps/api` `postinstall` (`prisma generate`) fixed it, and the next run passed both `quality` and `e2e` jobs
 
 ## Known Environment Caveats
 
