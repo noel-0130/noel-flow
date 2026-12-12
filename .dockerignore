@@ -1,0 +1,16 @@
+**/node_modules
+**/dist
+**/.next
+**/.turbo
+**/.swc
+**/coverage
+.git
+.github
+.vscode
+test-results
+tests
+*.tsbuildinfo
+.env
+**/.env
+.env.*
+!*.env.example

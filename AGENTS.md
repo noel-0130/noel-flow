@@ -18,7 +18,7 @@
 | Background Processing | Redis, BullMQ |
 | Testing/Quality | Jest, Playwright, Sentry |
 | Dev Tools | pnpm, Turborepo, GitHub Actions |
-| Infrastructure | Docker, Docker Compose (deferred) |
+| Infrastructure | Docker, Docker Compose |
 
 ### Monorepo Architecture (planned)
 
@@ -62,7 +62,7 @@ Only create directories/files needed for the current phase. Do not create empty 
 - **Socket.IO:** Real-time communication (issue/board/notification updates) via NestJS gateways.
 - **Redis:** Backing for BullMQ and caching where appropriate; Socket.IO adapter only when multi-instance scaling requires it.
 - **BullMQ:** Asynchronous jobs/queues, retries, failure handling.
-- **Sentry:** Error monitoring and debugging visibility (when integrated).
+- **Sentry:** Error monitoring and debugging visibility.
 
 ## Backend Development Rules
 
@@ -138,10 +138,12 @@ Only create directories/files needed for the current phase. Do not create empty 
 
 ## Docker Policy
 
-Dockerization is intentionally deferred.
+Dockerization is implemented (Phase 10): `apps/api/Dockerfile`, `apps/web/Dockerfile`, `.dockerignore`, and `docker-compose.yml` at the repository root.
 
-- Do not create Dockerfiles, Docker Compose configs, or Docker-related infrastructure unless explicitly requested or the project reaches the designated Dockerization phase.
-- Document Docker as planned only until that phase is approved.
+- Keep images monorepo-aware: build from the repository root so pnpm `workspace:*` packages resolve.
+- The API image applies `prisma migrate deploy` on start; review migration impact before changing that behavior.
+- Do not add new deployment infrastructure (Kubernetes, cloud manifests, registries) without an approved phase or explicit request.
+- Do not commit real secrets in Compose; use environment overrides for local values.
 
 ## Git Commit Strategy
 
