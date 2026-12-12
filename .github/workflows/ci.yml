@@ -46,6 +46,9 @@ jobs:
       - name: API tests
         run: pnpm --filter @devflow/api test
 
+      - name: Web tests
+        run: pnpm --filter @devflow/web test
+
       - name: Web build
         run: pnpm --filter @devflow/web exec next build --webpack
 
