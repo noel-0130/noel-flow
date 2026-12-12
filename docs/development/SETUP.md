@@ -126,6 +126,15 @@ pnpm --filter @devflow/web exec next build --webpack
 
 Root Turborepo tasks also exist (`pnpm test`, `pnpm typecheck`, `pnpm build`, `pnpm lint`); both `apps/api` and `apps/web` have an ESLint config, so `pnpm lint` runs for both. API controller integration tests use `@nestjs/testing` + Supertest with mocked services/Prisma, so they need no database.
 
+**DB-backed integration tests (Jest):**
+
+```bash
+cp .env.e2e.example .env.e2e   # once; shared with the Playwright e2e suite
+pnpm --filter @devflow/api test:integration
+```
+
+These boot the real Nest `AppModule` against PostgreSQL (real Prisma, auth, and workspace guards; only the Socket.IO gateway is stubbed). Global setup runs `prisma migrate deploy`, and every test truncates the test tables first. The suite resolves `TEST_DATABASE_URL` or `E2E_DATABASE_URL` and refuses any database whose name does not end in `_test` or `_e2e`. The normal `pnpm test`/`pnpm --filter @devflow/api test` command ignores these specs and stays database-free.
+
 **End-to-end (Playwright):**
 
 ```bash
@@ -148,7 +157,7 @@ cp .env.e2e.example .env.e2e   # set the same password in the URL
 `.github/workflows/ci.yml` runs on pushes to `main` and on pull requests:
 
 - `quality` — `pnpm lint`, `pnpm typecheck`, API Jest tests, and `next build --webpack`.
-- `e2e` — starts a `postgres:16` service container, installs Chromium, and runs `pnpm test:e2e` with `E2E_DATABASE_URL` pointing at it. The workflow falls back to that container URL; set a repository secret named `E2E_DATABASE_URL` to override it with a managed test database. On failure, Playwright traces/screenshots are uploaded as the `playwright-artifacts` artifact.
+- `e2e` — starts a `postgres:16` service container, runs the DB-backed API integration tests (`pnpm --filter @devflow/api test:integration`), then installs Chromium and runs `pnpm test:e2e` with `E2E_DATABASE_URL` pointing at it. The workflow falls back to that container URL; set a repository secret named `E2E_DATABASE_URL` to override it with a managed test database (integration tests will truncate that database between tests). On failure, Playwright traces/screenshots are uploaded as the `playwright-artifacts` artifact.
 
 `apps/web`'s `typecheck` script runs `next typegen` first, so route types exist on a clean checkout without a prior `next build`.
 
@@ -163,6 +172,7 @@ Last verified on Node `v22.23.4` / pnpm `9.15.9`; the 2026-12-11 and 2026-12-12 
 - Web: `lint`, `typecheck`, and `next build --webpack` pass
 - Notifications: `20261211031210_notifications` applied to dev DB; API + Socket.IO smoke test passed (assignment/status/comment notifications, unread/read-all, auth checks; test data cleaned up)
 - E2E (2026-12-12): `pnpm test:e2e` passes against a local PostgreSQL test DB (`devflow_e2e`; 1 test, 15.5s; 35.1s total); 8 migrations applied, global teardown removed 2/2 e2e users, and the local DB has 0 `e2e-*@example.com` rows
+- API integration (2026-12-12): `pnpm --filter @devflow/api test:integration` passes 17/17 against the local `devflow_e2e` DB (real Nest HTTP stack + Prisma, mocked Socket.IO gateway); migrations applied once in global setup, and tables are truncated between tests
 - CI (2026-12-12): first GitHub run failed on a missing generated Prisma client; an `apps/api` `postinstall` (`prisma generate`) fixed it, and the next run passed both `quality` and `e2e` jobs
 
 ## Known Environment Caveats
