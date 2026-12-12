@@ -159,7 +159,7 @@ Last verified on Node `v22.23.4` / pnpm `9.15.9`; the 2026-12-11 and 2026-12-12 
 - `pnpm install --frozen-lockfile` (pass)
 - `prisma validate` and `prisma generate` (pass)
 - `prisma migrate status` (8 migrations, up to date), `prisma migrate deploy` (no pending), `prisma migrate diff` (no difference)
-- API: `lint` pass, `test` 121/121 pass, `typecheck` and `build` pass on a healthy install (if `typecheck` reports a corrupted `node_modules/.../@nestjs/common/utils/forward-ref.util.d.ts`, reinstall to repair)
+- API: `lint` pass, `test` 164/164 pass, `typecheck` and `build` pass on a healthy install (if `typecheck` reports a corrupted `node_modules/.../@nestjs/common/utils/forward-ref.util.d.ts`, reinstall to repair)
 - Web: `lint`, `typecheck`, and `next build --webpack` pass
 - Notifications: `20261211031210_notifications` applied to dev DB; API + Socket.IO smoke test passed (assignment/status/comment notifications, unread/read-all, auth checks; test data cleaned up)
 - E2E (2026-12-12): `pnpm test:e2e` passes against a local PostgreSQL test DB (`devflow_e2e`; 1 test, 15.5s; 35.1s total); 8 migrations applied, global teardown removed 2/2 e2e users, and the local DB has 0 `e2e-*@example.com` rows
