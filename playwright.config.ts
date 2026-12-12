@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { defineConfig } from '@playwright/test';
+import { pnpmCommand } from './tests/e2e/pnpm-command';
 
 const e2eEnvFile = '.env.e2e';
 if (existsSync(e2eEnvFile)) {
@@ -29,7 +30,7 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: 'npx pnpm@9.15.9 --filter @devflow/api exec nest start',
+      command: `${pnpmCommand} --filter @devflow/api exec nest start`,
       url: `http://127.0.0.1:${apiPort}/health`,
       reuseExistingServer: false,
       timeout: 120_000,
@@ -41,7 +42,7 @@ export default defineConfig({
       },
     },
     {
-      command: `npx pnpm@9.15.9 --filter @devflow/web exec next dev --port ${webPort} --hostname 127.0.0.1 --webpack`,
+      command: `${pnpmCommand} --filter @devflow/web exec next dev --port ${webPort} --hostname 127.0.0.1 --webpack`,
       url: webOrigin,
       reuseExistingServer: false,
       timeout: 120_000,

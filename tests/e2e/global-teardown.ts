@@ -1,11 +1,12 @@
 import { execSync } from 'node:child_process';
+import { pnpmCommand } from './pnpm-command';
 
 const e2eDatabaseUrl = process.env.E2E_DATABASE_URL?.trim();
 
 export default function globalTeardown() {
   try {
     execSync(
-      'npx pnpm@9.15.9 --filter @devflow/api exec node scripts/cleanup-e2e-users.cjs',
+      `${pnpmCommand} --filter @devflow/api exec node scripts/cleanup-e2e-users.cjs`,
       {
         stdio: 'inherit',
         env: {

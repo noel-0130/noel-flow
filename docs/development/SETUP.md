@@ -141,6 +141,15 @@ sudo -u postgres createdb -O devflow devflow_e2e
 cp .env.e2e.example .env.e2e   # set the same password in the URL
 ```
 
+**Continuous integration:**
+
+`.github/workflows/ci.yml` runs on pushes to `main` and on pull requests:
+
+- `quality` — `pnpm lint`, `pnpm typecheck`, API Jest tests, and `next build --webpack`.
+- `e2e` — starts a `postgres:16` service container, installs Chromium, and runs `pnpm test:e2e` with `E2E_DATABASE_URL` pointing at it. The workflow falls back to that container URL; set a repository secret named `E2E_DATABASE_URL` to override it with a managed test database. On failure, Playwright traces/screenshots are uploaded as the `playwright-artifacts` artifact.
+
+`apps/web`'s `typecheck` script runs `next typegen` first, so route types exist on a clean checkout without a prior `next build`.
+
 ## Verification Note (2026-12-11, updated 2026-12-12)
 
 Last verified on Node `v22.23.4` / pnpm `9.15.9`; the 2026-12-11 and 2026-12-12 re-checks ran on the sandbox default Node `v26.14.0` (outside the supported range):
@@ -152,6 +161,7 @@ Last verified on Node `v22.23.4` / pnpm `9.15.9`; the 2026-12-11 and 2026-12-12 
 - Web: `lint`, `typecheck`, and `next build --webpack` pass
 - Notifications: `20261211031210_notifications` applied to dev DB; API + Socket.IO smoke test passed (assignment/status/comment notifications, unread/read-all, auth checks; test data cleaned up)
 - E2E (2026-12-12): `pnpm test:e2e` passes against a local PostgreSQL test DB (`devflow_e2e`; 1 test, 15.5s; 35.1s total); 8 migrations applied, global teardown removed 2/2 e2e users, and the local DB has 0 `e2e-*@example.com` rows
+- CI prep (2026-12-12): root `pnpm lint` and `pnpm typecheck` pass (API + web via Turborepo); the GitHub Actions workflow itself has not run on GitHub yet
 
 ## Known Environment Caveats
 
