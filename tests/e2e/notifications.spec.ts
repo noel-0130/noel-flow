@@ -89,7 +89,9 @@ test('core collaboration flow including in-app notifications', async ({ browser,
     const memberIssueDialog = memberPage.getByRole('dialog', { name: /Issue / });
     await memberIssueDialog.getByPlaceholder('Write a comment...').fill('Comment from member');
     await memberIssueDialog.getByRole('button', { name: 'Comment', exact: true }).click();
-    await expect(memberIssueDialog.getByText('Comment from member')).toBeVisible();
+    await expect(
+      memberIssueDialog.getByText('Comment from member', { exact: true }),
+    ).toBeVisible();
     await memberIssueDialog.getByRole('button', { name: 'Close', exact: true }).click();
     await expect(memberIssueDialog).toBeHidden();
 

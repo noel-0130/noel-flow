@@ -1,4 +1,10 @@
+import { existsSync } from 'node:fs';
 import { defineConfig } from '@playwright/test';
+
+const e2eEnvFile = '.env.e2e';
+if (existsSync(e2eEnvFile)) {
+  process.loadEnvFile(e2eEnvFile);
+}
 
 const webPort = 3100;
 const apiPort = 3101;

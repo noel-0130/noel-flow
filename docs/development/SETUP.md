@@ -35,9 +35,9 @@ Never commit secrets. Both app env files are gitignored; keep `.env.example` fil
 - `DATABASE_URL` — PostgreSQL connection string (rendered by the Database provider). Prisma negotiates TLS by default; append `?sslmode=require` if you want TLS to be mandatory.
 - `JWT_SECRET` — long random value; required for JWT signing.
 
-E2E-only (export in the shell or CI, not required for normal dev):
+E2E-only (not required for normal dev):
 
-- `E2E_DATABASE_URL` — optional dedicated PostgreSQL URL for Playwright. When set, `pnpm test:e2e` runs `prisma migrate deploy` against it and points the API at it instead of the dev database.
+- `E2E_DATABASE_URL` — dedicated PostgreSQL URL for Playwright. `pnpm test:e2e` loads it from the gitignored `.env.e2e` (or the shell/CI), runs `prisma migrate deploy` against it, and points the API at it instead of the dev database.
 
 Not used yet: `REDIS_URL`, `SENTRY_DSN`, email/SMTP settings.
 
@@ -131,7 +131,15 @@ pnpm exec playwright install chromium   # once per machine
 pnpm test:e2e                           # runs tests/e2e via playwright.config.ts
 ```
 
-`pnpm test:e2e` starts its own servers (API on `:3101`, web on `:3100`) and by default reuses `apps/api/.env`, so it connects to the same dev database as `DATABASE_URL`. Each run registers `e2e-*@example.com` users and creates throwaway data; Playwright's global teardown removes their workspaces and users, so rows do not accumulate. For CI or repeated runs, set `E2E_DATABASE_URL` to a dedicated database (the suite migrates it and runs the API against it). The teardown refuses to run when `NODE_ENV=production`.
+`pnpm test:e2e` starts its own servers (API on `:3101`, web on `:3100`). By default it reuses `apps/api/.env` (the dev database). For a dedicated local/CI database, copy `.env.e2e.example` to `.env.e2e` and set `E2E_DATABASE_URL`; the config loads that file, global setup runs `prisma migrate deploy`, and the API points at it. Global teardown removes the `e2e-*@example.com` workspaces/users, so rows do not accumulate. It refuses to run when `NODE_ENV=production`.
+
+One-time local PostgreSQL example:
+
+```bash
+sudo -u postgres createuser --pwprompt devflow
+sudo -u postgres createdb -O devflow devflow_e2e
+cp .env.e2e.example .env.e2e   # set the same password in the URL
+```
 
 ## Verification Note (2026-12-11, updated 2026-12-12)
 
@@ -143,7 +151,7 @@ Last verified on Node `v22.23.4` / pnpm `9.15.9`; the 2026-12-11 and 2026-12-12 
 - API: `lint` pass, `test` 98/98 pass, `typecheck` and `build` pass on a healthy install (if `typecheck` reports a corrupted `node_modules/.../@nestjs/common/utils/forward-ref.util.d.ts`, reinstall to repair)
 - Web: `lint`, `typecheck`, and `next build --webpack` pass
 - Notifications: `20261211031210_notifications` applied to dev DB; API + Socket.IO smoke test passed (assignment/status/comment notifications, unread/read-all, auth checks; test data cleaned up)
-- E2E (2026-12-12): `pnpm test:e2e` passes (1 test, 35.7s); the modal scroll fix keeps the issue-dialog footer reachable, and global teardown removed 2/2 e2e users (0 `e2e-*@example.com` rows remain)
+- E2E (2026-12-12): `pnpm test:e2e` passes against a local PostgreSQL test DB (`devflow_e2e`; 1 test, 15.5s; 35.1s total); 8 migrations applied, global teardown removed 2/2 e2e users, and the local DB has 0 `e2e-*@example.com` rows
 
 ## Known Environment Caveats
 
