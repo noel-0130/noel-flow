@@ -10,6 +10,7 @@ import {
   WsException,
 } from "@nestjs/websockets";
 import { Server, Socket } from "socket.io";
+import { parseCorsOrigins } from "../config/cors";
 import { PrismaService } from "../prisma/prisma.service";
 
 interface JwtPayload {
@@ -32,7 +33,7 @@ export function userRoom(userId: string): string {
 
 @WebSocketGateway({
   cors: {
-    origin: process.env.CORS_ORIGIN ?? "http://localhost:3000",
+    origin: parseCorsOrigins(),
   },
 })
 export class RealtimeGateway

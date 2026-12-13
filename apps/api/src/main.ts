@@ -3,12 +3,13 @@ import { ValidationPipe } from '@nestjs/common';
 import { HttpAdapterHost, NestFactory } from '@nestjs/core';
 import * as Sentry from '@sentry/node';
 import { AppModule } from './app.module';
+import { parseCorsOrigins } from './config/cors';
 import { SentryExceptionFilter } from './sentry-exception.filter';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   app.enableCors({
-    origin: process.env.CORS_ORIGIN ?? 'http://localhost:3000',
+    origin: parseCorsOrigins(),
   });
   app.useGlobalPipes(
     new ValidationPipe({

@@ -31,7 +31,7 @@ Never commit secrets. Both app env files are gitignored; keep `.env.example` fil
 **Backend (`apps/api/.env`):**
 
 - `PORT` — API port (default `3001`).
-- `CORS_ORIGIN` — allowed frontend origin (default `http://localhost:3000`); also used for Socket.IO CORS.
+- `CORS_ORIGIN` — comma-separated allowed frontend origins (default `http://localhost:3000`); used for both REST and Socket.IO CORS.
 - `DATABASE_URL` — PostgreSQL connection string (rendered by the Database provider). Prisma negotiates TLS by default; append `?sslmode=require` if you want TLS to be mandatory.
 - `JWT_SECRET` — long random value; required for JWT signing.
 - `SENTRY_DSN` — optional Sentry DSN; leave empty to disable error/tracing reporting.
@@ -127,7 +127,21 @@ docker compose down              # add -v to drop the database volume
 - Both images build from the repository root so pnpm `workspace:*` packages resolve.
 - The API container runs `prisma migrate deploy` before starting, so the Compose database is migrated automatically.
 - Compose uses local-only JWT secrets and database credentials; override them for anything shared.
+- `CORS_ORIGIN` and `NEXT_PUBLIC_API_URL` are overridable from the shell or a root `.env` file. `NEXT_PUBLIC_API_URL` is inlined into the web bundle at **build** time, so changing it requires rebuilding the `web` image.
 - Sentry is optional: set `SENTRY_DSN` (API) and `NEXT_PUBLIC_SENTRY_DSN` (web, inlined at build time) in the shell or a root `.env` file before `docker compose up --build`.
+
+### Cloud Shell and remote IDE previews
+
+In a cloud IDE, `localhost` in the browser is **not** the remote VM, so the app must use the forwarded preview URLs. Google Cloud Shell exposes a port as `https://<port>-<hostname>.<region>.cloudshell.dev` (hostname from `hostname`, region from the instance zone). Preview **both** ports (Web Preview → Change port → 3000 and 3001), then rebuild with the public URLs:
+
+```bash
+export WEB_URL="https://3000-$(hostname).asia-east1.cloudshell.dev"
+export API_URL="https://3001-$(hostname).asia-east1.cloudshell.dev"
+CORS_ORIGIN="$WEB_URL,http://localhost:3000" NEXT_PUBLIC_API_URL="$API_URL" \
+  docker compose up -d --build
+```
+
+`CORS_ORIGIN` accepts a comma-separated list (REST and Socket.IO), so localhost keeps working. Because `NEXT_PUBLIC_API_URL` is baked into the client bundle, re-run the command whenever the preview URL changes.
 
 ## Tests and Checks
 
