@@ -37,5 +37,6 @@ ENV PORT=3001
 EXPOSE 3001
 WORKDIR /repo/apps/api
 
-# Apply pending migrations, then start the compiled server.
-CMD ["sh", "-c", "pnpm exec prisma migrate deploy && node dist/main.js"]
+# Apply pending migrations, then replace the shell with Node so PID 1 receives
+# SIGTERM/SIGINT and the Nest graceful-shutdown handler can run.
+CMD ["sh", "-c", "pnpm exec prisma migrate deploy && exec node dist/main.js"]
