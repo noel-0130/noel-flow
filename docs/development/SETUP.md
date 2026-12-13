@@ -11,8 +11,8 @@ DevFlow is implemented through Phase 9 (testing and monitoring) and Phase 10 (Do
 - **Git** — version control.
 - **Playwright** — `@playwright/test` (root dev dependency) for end-to-end tests; install the Chromium browser once with `pnpm exec playwright install chromium`.
 - **PostgreSQL** — a managed Render Postgres dev database configured through `DATABASE_URL`; no local Postgres required.
-- **Redis** — not used yet (Socket.IO uses the in-memory adapter; BullMQ is not implemented).
-- **Docker** — optional; the full db + api + web stack runs with `docker compose up --build` (see below). Local development can still run pnpm directly.
+- **Redis** — provisioned in Compose for future BullMQ work (`redis:7-alpine`, port `6379`), but the API does not consume it yet (Socket.IO uses the in-memory adapter; BullMQ is not implemented).
+- **Docker** — optional; the full db + redis + api + web stack runs with `docker compose up --build` (see below). Local development can still run pnpm directly.
 
 ## Repository Layout
 
@@ -41,7 +41,7 @@ E2E-only (not required for normal dev):
 
 - `E2E_DATABASE_URL` — dedicated PostgreSQL URL for Playwright. `pnpm test:e2e` loads it from the gitignored `.env.e2e` (or the shell/CI), runs `prisma migrate deploy` against it, and points the API at it instead of the dev database.
 
-Not used yet: `REDIS_URL`, email/SMTP settings.
+Not used yet: email/SMTP settings. `REDIS_URL` is set by Compose (`redis://redis:6379`) but the API does not read it yet.
 
 **Frontend (`apps/web/.env.local`):**
 
@@ -117,15 +117,16 @@ pnpm --filter @devflow/web exec next dev --port 3000 --hostname 127.0.0.1
 
 ## Run with Docker Compose
 
-The whole stack (PostgreSQL + API + web) runs from the repository root:
+The whole stack (PostgreSQL + Redis + API + web) runs from the repository root:
 
 ```bash
-docker compose up --build        # db :5432, api :3001, web :3000
-docker compose down              # add -v to drop the database volume
+docker compose up --build        # db :5432, redis :6379, api :3001, web :3000
+docker compose down              # add -v to drop the database and Redis volumes
 ```
 
 - Both images build from the repository root so pnpm `workspace:*` packages resolve.
 - The API container runs `prisma migrate deploy` before starting, so the Compose database is migrated automatically.
+- Redis runs with AOF persistence and a `redis-cli ping` healthcheck; the API waits for it to be healthy, but nothing consumes it yet.
 - Compose uses local-only JWT secrets and database credentials; override them for anything shared.
 - `CORS_ORIGIN` and `NEXT_PUBLIC_API_URL` are overridable from the shell or a root `.env` file. `NEXT_PUBLIC_API_URL` is inlined into the web bundle at **build** time, so changing it requires rebuilding the `web` image.
 - Sentry is optional: set `SENTRY_DSN` (API) and `NEXT_PUBLIC_SENTRY_DSN` (web, inlined at build time) in the shell or a root `.env` file before `docker compose up --build`.
