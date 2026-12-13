@@ -52,6 +52,37 @@ jobs:
       - name: Web build
         run: pnpm --filter @devflow/web exec next build --webpack
 
+  docker:
+    name: Docker image builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build API image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          push: false
+          cache-from: type=gha,scope=docker-api
+          cache-to: type=gha,scope=docker-api
+
+      - name: Build web image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          push: false
+          build-args: |
+            NEXT_PUBLIC_API_URL=http://localhost:3001
+          cache-from: type=gha,scope=docker-web
+          cache-to: type=gha,scope=docker-web
+
   e2e:
     name: Integration & Playwright E2E
     runs-on: ubuntu-latest

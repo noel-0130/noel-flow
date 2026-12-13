@@ -178,6 +178,7 @@ cp .env.e2e.example .env.e2e   # set the same password in the URL
 `.github/workflows/ci.yml` runs on pushes to `main` and on pull requests:
 
 - `quality` — `pnpm lint`, `pnpm typecheck`, API Jest tests, web Jest tests, and `next build --webpack`.
+- `docker` — builds the API and web images from their Dockerfiles (Buildx with GitHub Actions layer cache, no push) so the Compose images are validated on every push/PR.
 - `e2e` — starts a `postgres:16` service container, runs the DB-backed API integration tests (`pnpm --filter @devflow/api test:integration`), then installs Chromium and runs `pnpm test:e2e` with `E2E_DATABASE_URL` pointing at it. The workflow falls back to that container URL; set a repository secret named `E2E_DATABASE_URL` to override it with a managed test database (integration tests will truncate that database between tests). On failure, Playwright traces/screenshots are uploaded as the `playwright-artifacts` artifact.
 
 `apps/web`'s `typecheck` script runs `next typegen` first, so route types exist on a clean checkout without a prior `next build`.
