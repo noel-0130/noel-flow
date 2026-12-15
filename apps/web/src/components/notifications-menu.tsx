@@ -112,17 +112,23 @@ export function NotificationsMenu() {
         variant="secondary"
         size="sm"
         aria-label="Notifications"
+        aria-expanded={open}
+        aria-description={`${unreadCount} unread`}
         onClick={() => {
           const next = !open;
           setOpen(next);
           if (next) void load();
         }}
       >
-        Notifications{unreadCount > 0 ? ` (${unreadCount})` : ""}
+        <svg aria-hidden viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
+          <path d="M5 10a7 7 0 0 1 14 0v4l2 3H3l2-3zM9 20q3 3 6 0"/>
+        </svg>
+        <span className="sr-only">Notifications{unreadCount > 0 ? ` (${unreadCount})` : ""}</span>
+        {unreadCount > 0 && <span aria-hidden className="rounded-full bg-indigo-600 px-1.5 text-[11px] font-semibold text-white">{unreadCount}</span>}
       </Button>
 
       {open ? (
-        <div className="absolute right-0 z-20 mt-2 w-96 max-w-[calc(100vw-2rem)] rounded-md border border-zinc-200 bg-white p-2 shadow-lg">
+        <div className="fixed right-4 top-14 z-20 flex max-h-[calc(100dvh-5rem)] w-96 max-w-[calc(100vw-2rem)] flex-col rounded-xl border border-zinc-200 bg-white p-2 shadow-lg lg:absolute lg:top-full lg:right-0 lg:mt-2">
           <div className="mb-2 flex items-center justify-between gap-2 px-2">
             <p className="text-sm font-medium text-zinc-900">Notifications</p>
             <div className="flex items-center gap-2">
@@ -153,7 +159,7 @@ export function NotificationsMenu() {
             <p className="px-2 py-3 text-sm text-zinc-500">No notifications yet.</p>
           ) : null}
 
-          <ul className="max-h-96 overflow-auto">
+          <ul className="min-h-0 max-h-96 overflow-auto">
             {items.map((n) => (
               <li key={n.id} className={`rounded px-2 py-2 ${n.readAt ? "" : "bg-zinc-50"}`}>
                 <Link

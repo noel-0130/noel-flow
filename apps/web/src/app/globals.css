@@ -23,5 +23,26 @@
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: system-ui, "Segoe UI", sans-serif;
+}
+
+.sidebar-link {
+  @apply flex items-center gap-2.5 rounded-lg px-3 py-2 font-medium text-zinc-600 transition-colors hover:bg-zinc-200/60 hover:text-zinc-950;
+}
+
+.sidebar-link[aria-current="page"] {
+  @apply bg-indigo-100/70 text-indigo-800;
+}
+
+.panel-toggle {
+  @apply size-9 shrink-0 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 hover:text-zinc-950;
+}
+
+:where(a, button, select):focus-visible {
+  outline: 2px solid var(--color-indigo-600);
+  outline-offset: 2px;
+}
+
+@media (max-width: 40rem) {
+  .app-container { padding-inline: 1rem; }
 }

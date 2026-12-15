@@ -20,7 +20,7 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 
 const buttonVariants: Record<NonNullable<ButtonProps["variant"]>, string> = {
   primary:
-    "bg-zinc-900 text-white hover:bg-zinc-800 focus-visible:outline-zinc-900",
+    "bg-indigo-600 text-white hover:bg-indigo-700 focus-visible:outline-indigo-600",
   secondary:
     "border border-zinc-300 bg-white text-zinc-800 hover:bg-zinc-50 focus-visible:outline-zinc-400",
   danger:

@@ -56,9 +56,9 @@ test('core collaboration flow including in-app notifications', async ({ browser,
     await ownerPage.getByLabel('Name', { exact: true }).fill('Notifications Project');
     await ownerPage.getByLabel('Key').fill(`E${String(suffix).slice(-4)}`);
     await ownerPage.getByRole('button', { name: 'Create project' }).click();
-    await expect(ownerPage.getByText('Notifications Project')).toBeVisible();
+    await expect(ownerPage.getByRole('main').getByText('Notifications Project')).toBeVisible();
 
-    await ownerPage.getByRole('link', { name: 'Members' }).click();
+    await ownerPage.getByRole('main').getByRole('link', { name: 'Members' }).click();
     await ownerPage.getByLabel('Email').fill(member.user.email);
     await ownerPage.getByRole('button', { name: 'Add member' }).click();
     await expect(ownerPage.getByText(member.user.email)).toBeVisible();
