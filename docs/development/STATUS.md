@@ -90,6 +90,8 @@
 
 - [x] Phase 13.1 (2026-12-15) added a collapsible workspace sidebar, workspace switcher, project shortcuts, breadcrumbs, a mobile drawer and a notification bell. The web Docker build, lint, typecheck and 103 Jest tests passed. Headless Chrome with mocked data verified desktop navigation at 1440px, drawer open and Escape dismissal at 375px, and scrolling to the final notification at 812×375. The live Playwright flow was not run.
 
+- [x] Stabilize the Playwright comment assertion (2026-12-15). The original text locator matched the draft and the posted comment during realtime delivery. The paragraph locator ignored the draft and matched one posted comment in Chrome. The full notifications spec passed three consecutive runs without retries using Playwright 1.66, Chrome and isolated Docker services with a temporary dev origin override.
+
 ## Pending Tasks (planned roadmap)
 
 - [x] Fix notification ticket navigation (2026-12-15): notification links now carry `?issue=<id>`, and the project page fetches that ticket through the existing scoped issue endpoint and opens its form with comments/activity independently of list pagination or filters. Added loading, unavailable-ticket error/retry, cancellation of stale requests, same-project ticket switching, and query cleanup on close/save/delete while preserving unrelated parameters. Regression tests reproduced the original missing ticket link/modal before the fix. Verified targeted ESLint, typecheck, all 99 web Jest tests (14 suites), Docker webpack production build/restart, and HTTP 200 for a seeded ticket URL. Browser end-to-end clicking was not executed.
