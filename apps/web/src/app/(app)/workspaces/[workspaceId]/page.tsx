@@ -118,6 +118,7 @@ export default function WorkspaceDetailPage() {
       setProjectKey("");
       setProjectDescription("");
       setReloadKey((value) => value + 1);
+      window.dispatchEvent(new Event("devflow:navigation"));
     } catch (err) {
       setCreateError(
         err instanceof ApiError ? err.message : "Failed to create project",
@@ -158,6 +159,7 @@ export default function WorkspaceDetailPage() {
       });
       setEditing(null);
       setReloadKey((value) => value + 1);
+      window.dispatchEvent(new Event("devflow:navigation"));
     } catch (err) {
       setEditError(
         err instanceof ApiError ? err.message : "Failed to update project",
@@ -177,6 +179,7 @@ export default function WorkspaceDetailPage() {
       await projectsApi.remove(workspaceId, deleteTarget.id);
       setDeleteTarget(null);
       setReloadKey((value) => value + 1);
+      window.dispatchEvent(new Event("devflow:navigation"));
     } catch (err) {
       setDeleteError(
         err instanceof ApiError ? err.message : "Failed to delete project",
@@ -207,6 +210,7 @@ export default function WorkspaceDetailPage() {
 
     try {
       const updated = await workspacesApi.update(workspace.id, { name });
+      window.dispatchEvent(new Event("devflow:navigation"));
       setWorkspace((current) =>
         current
           ? {

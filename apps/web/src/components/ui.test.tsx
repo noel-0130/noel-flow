@@ -25,7 +25,7 @@ describe("buttonClass", () => {
   it("applies the default variant and size", () => {
     const value = buttonClass();
 
-    expect(value).toContain("bg-zinc-900");
+    expect(value).toContain("bg-indigo-600");
     expect(value).toContain("px-3.5");
   });
 
