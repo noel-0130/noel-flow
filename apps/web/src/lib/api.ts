@@ -13,6 +13,7 @@ import type {
   NotificationListResult,
   Notification,
   Project,
+  ProjectSummary,
   User,
   Workspace,
   WorkspaceListItem,
@@ -181,7 +182,7 @@ export const workspacesApi = {
 
 export const projectsApi = {
   list: (workspaceId: string) =>
-    apiFetch<Project[]>(`/workspaces/${workspaceId}/projects`),
+    apiFetch<ProjectSummary[]>(`/workspaces/${workspaceId}/projects`),
   get: (workspaceId: string, projectId: string) =>
     apiFetch<Project>(`/workspaces/${workspaceId}/projects/${projectId}`),
   create: (

@@ -68,9 +68,20 @@ describe("WorkspacesPage", () => {
     expect(screen.getByText("3")).toBeInTheDocument();
     expect(screen.getByText("2")).toBeInTheDocument();
     expect(screen.getByText("Updated Dec 12, 2026")).toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: /Acme/ }),
-    ).toHaveAttribute("href", "/workspaces/workspace-1");
+    expect(screen.getByRole("link", { name: /Acme/ })).toHaveAttribute(
+      "href",
+      "/workspaces/workspace-1",
+    );
+  });
+
+  it("filters workspaces and clears a search with no matches", async () => {
+    mockedApi.list.mockResolvedValue([workspace]);
+    render(<WorkspacesPage />);
+    await screen.findByText("Acme");
+    await userEvent.type(screen.getByRole("searchbox"), "other");
+    expect(screen.queryByText("Acme")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Clear search" }));
+    expect(screen.getByText("Acme")).toBeVisible();
   });
 
   it("shows an empty state when there are no workspaces", async () => {
@@ -104,11 +115,14 @@ describe("WorkspacesPage", () => {
     render(<WorkspacesPage />);
     await screen.findByText("No workspaces yet");
 
+    await browser.click(screen.getByRole("button", { name: "New workspace" }));
     await browser.type(
       screen.getByRole("textbox", { name: "Workspace name" }),
       "  New team  ",
     );
-    await browser.click(screen.getByRole("button", { name: "Create workspace" }));
+    await browser.click(
+      screen.getByRole("button", { name: "Create workspace" }),
+    );
 
     await waitFor(() =>
       expect(mockedApi.create).toHaveBeenCalledWith("New team"),
@@ -123,11 +137,14 @@ describe("WorkspacesPage", () => {
     render(<WorkspacesPage />);
     await screen.findByText("No workspaces yet");
 
+    await browser.click(screen.getByRole("button", { name: "New workspace" }));
     await browser.type(
       screen.getByRole("textbox", { name: "Workspace name" }),
       "   ",
     );
-    await browser.click(screen.getByRole("button", { name: "Create workspace" }));
+    await browser.click(
+      screen.getByRole("button", { name: "Create workspace" }),
+    );
 
     expect(
       await screen.findByText("Workspace name is required"),
@@ -144,11 +161,14 @@ describe("WorkspacesPage", () => {
     render(<WorkspacesPage />);
     await screen.findByText("No workspaces yet");
 
+    await browser.click(screen.getByRole("button", { name: "New workspace" }));
     await browser.type(
       screen.getByRole("textbox", { name: "Workspace name" }),
       "Acme",
     );
-    await browser.click(screen.getByRole("button", { name: "Create workspace" }));
+    await browser.click(
+      screen.getByRole("button", { name: "Create workspace" }),
+    );
 
     expect(await screen.findByText("Slug already taken")).toBeInTheDocument();
     expect(push).not.toHaveBeenCalled();
