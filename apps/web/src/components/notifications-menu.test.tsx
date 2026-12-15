@@ -190,6 +190,10 @@ describe("NotificationsMenu", () => {
     const link = await screen.findByRole("link", {
       name: /assigned you to #1 Fix login/,
     });
+    expect(link).toHaveAttribute(
+      "href",
+      "/workspaces/workspace-1/projects/project-1?issue=issue-1",
+    );
     link.addEventListener("click", (event) => event.preventDefault());
     await browser.click(link);
 

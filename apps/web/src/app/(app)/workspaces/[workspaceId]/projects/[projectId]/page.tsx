@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   Badge,
   Button,
@@ -70,6 +70,10 @@ export default function ProjectIssuesPage() {
   const params = useParams<{ workspaceId: string; projectId: string }>();
   const workspaceId = params.workspaceId;
   const projectId = params.projectId;
+  const searchParams = useSearchParams();
+  const linkedIssueId = searchParams.get("issue");
+  const pathname = usePathname();
+  const router = useRouter();
   const { user } = useAuth();
 
   const [project, setProject] = useState<Project | null>(null);
@@ -110,6 +114,9 @@ export default function ProjectIssuesPage() {
   const [createError, setCreateError] = useState<string | null>(null);
 
   const [selected, setSelected] = useState<Issue | null>(null);
+  const [linkedIssueLoading, setLinkedIssueLoading] = useState(false);
+  const [linkedIssueError, setLinkedIssueError] = useState<string | null>(null);
+  const [linkedIssueRetry, setLinkedIssueRetry] = useState(0);
   const [editTitle, setEditTitle] = useState("");
   const [editDescription, setEditDescription] = useState("");
   const [editStatus, setEditStatus] = useState<IssueStatus>("BACKLOG");
@@ -509,7 +516,7 @@ export default function ProjectIssuesPage() {
     }
   }
 
-  function openIssue(issue: Issue) {
+  const openIssue = useCallback((issue: Issue) => {
     setSelected(issue);
     setEditTitle(issue.title);
     setEditDescription(issue.description ?? "");
@@ -528,7 +535,39 @@ export default function ProjectIssuesPage() {
     setActivities([]);
     setActivitiesLoading(true);
     setActivitiesError(null);
+  }, []);
+
+  function closeIssue() {
+    setSelected(null);
+    if (linkedIssueId) {
+      const query = new URLSearchParams(searchParams.toString());
+      query.delete("issue");
+      const remainingQuery = query.toString();
+      router.replace(`${pathname}${remainingQuery ? `?${remainingQuery}` : ""}`, { scroll: false });
+    }
   }
+
+  useEffect(() => {
+    let active = true;
+    async function loadLinkedIssue() {
+      setSelected(null);
+      setLinkedIssueError(null);
+      setLinkedIssueLoading(Boolean(linkedIssueId));
+      if (!linkedIssueId) return;
+      try {
+        const issue = await issuesApi.get(workspaceId, projectId, linkedIssueId);
+        if (active) openIssue(issue);
+      } catch {
+        if (active) {
+          setLinkedIssueError("Unable to open this ticket. It may have been deleted, you may no longer have access, or the connection may be unavailable.");
+        }
+      } finally {
+        if (active) setLinkedIssueLoading(false);
+      }
+    }
+    void loadLinkedIssue();
+    return () => { active = false; };
+  }, [workspaceId, projectId, linkedIssueId, linkedIssueRetry, openIssue]);
 
   function upsertComment(comment: Comment) {
     setComments((items) =>
@@ -658,7 +697,7 @@ export default function ProjectIssuesPage() {
         type: editType,
         assigneeId: editAssignee || null,
       });
-      setSelected(null);
+      closeIssue();
       refreshIssues();
     } catch (err) {
       setEditError(
@@ -714,6 +753,16 @@ export default function ProjectIssuesPage() {
       >
         Back to workspace
       </Link>
+
+      {linkedIssueLoading ? <Spinner label="Opening ticket..." /> : null}
+      {linkedIssueError ? (
+        <Card className="space-y-3 p-5">
+          <ErrorText>{linkedIssueError}</ErrorText>
+          <Button variant="secondary" size="sm" onClick={() => setLinkedIssueRetry((value) => value + 1)}>
+            Retry ticket
+          </Button>
+        </Card>
+      ) : null}
 
       {metaLoading ? (
         <Spinner label="Loading project..." />
@@ -1230,7 +1279,7 @@ export default function ProjectIssuesPage() {
         title={
           selected ? `Issue ${projectKey}-${selected.number}` : "Issue details"
         }
-        onClose={() => setSelected(null)}
+        onClose={closeIssue}
         footer={
           <>
             {canDelete && selected ? (
@@ -1240,14 +1289,14 @@ export default function ProjectIssuesPage() {
                 className="mr-auto"
                 onClick={() => {
                   const target = selected;
-                  setSelected(null);
+                  closeIssue();
                   openDelete(target);
                 }}
               >
                 Delete
               </Button>
             ) : null}
-            <Button variant="secondary" onClick={() => setSelected(null)}>
+            <Button variant="secondary" onClick={closeIssue}>
               Cancel
             </Button>
             <Button type="submit" form="edit-issue-form" disabled={saving}>

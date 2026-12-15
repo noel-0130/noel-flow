@@ -365,6 +365,10 @@ export const notificationsApi = {
 };
 
 export const issuesApi = {
+  get: (workspaceId: string, projectId: string, issueId: string) =>
+    apiFetch<Issue>(
+      `/workspaces/${workspaceId}/projects/${projectId}/issues/${encodeURIComponent(issueId)}`,
+    ),
   list: (workspaceId: string, projectId: string, query: IssueListQuery = {}) =>
     apiFetch<IssueListResult>(
       `/workspaces/${workspaceId}/projects/${projectId}/issues${issueQueryString(

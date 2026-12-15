@@ -90,6 +90,8 @@
 
 ## Pending Tasks (planned roadmap)
 
+- [x] Fix notification ticket navigation (2026-12-15): notification links now carry `?issue=<id>`, and the project page fetches that ticket through the existing scoped issue endpoint and opens its form with comments/activity independently of list pagination or filters. Added loading, unavailable-ticket error/retry, cancellation of stale requests, same-project ticket switching, and query cleanup on close/save/delete while preserving unrelated parameters. Regression tests reproduced the original missing ticket link/modal before the fix. Verified targeted ESLint, typecheck, all 99 web Jest tests (14 suites), Docker webpack production build/restart, and HTTP 200 for a seeded ticket URL. Browser end-to-end clicking was not executed.
+
 - [ ] Phase 2 follow-up: decide default web build bundler (`next build --webpack` verified; Turbopack build hit OS symlink error in this environment).
 - [x] Phase 3 follow-up: set real `DATABASE_URL` (user-managed) and apply the initial `init_user` Prisma migration.
 - [x] Phase 4: Authentication and authorization (core: register/login/refresh/logout/me, rotating refresh tokens, global roles + guard).

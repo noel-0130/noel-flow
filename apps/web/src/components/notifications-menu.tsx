@@ -157,7 +157,7 @@ export function NotificationsMenu() {
             {items.map((n) => (
               <li key={n.id} className={`rounded px-2 py-2 ${n.readAt ? "" : "bg-zinc-50"}`}>
                 <Link
-                  href={`/workspaces/${n.workspaceId}/projects/${n.projectId}`}
+                  href={`/workspaces/${n.workspaceId}/projects/${n.projectId}?issue=${encodeURIComponent(n.issueId)}`}
                   className="block text-sm text-zinc-800 hover:text-zinc-950"
                   onClick={() => {
                     if (!n.readAt) void markRead(n.id);
