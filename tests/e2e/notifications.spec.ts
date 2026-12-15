@@ -48,11 +48,13 @@ test('core collaboration flow including in-app notifications', async ({ browser,
     await loginUI(ownerPage, owner.user.email);
     await loginUI(memberPage, member.user.email);
 
+    await ownerPage.getByRole('button', { name: 'New workspace' }).click();
     await ownerPage.getByLabel('Workspace name').fill(`E2E WS ${suffix}`);
     await ownerPage.getByRole('button', { name: 'Create workspace' }).click();
     await expect(ownerPage.getByRole('heading', { name: `E2E WS ${suffix}` })).toBeVisible();
     workspaceId = ownerPage.url().split('/workspaces/')[1]?.split(/[/?#]/)[0];
 
+    await ownerPage.getByRole('button', { name: 'New project' }).click();
     await ownerPage.getByLabel('Name', { exact: true }).fill('Notifications Project');
     await ownerPage.getByLabel('Key').fill(`E${String(suffix).slice(-4)}`);
     await ownerPage.getByRole('button', { name: 'Create project' }).click();

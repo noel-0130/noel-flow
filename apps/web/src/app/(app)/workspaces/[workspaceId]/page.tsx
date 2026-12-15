@@ -8,18 +8,23 @@ import {
   Button,
   buttonClass,
   Card,
-  EmptyState,
   ErrorText,
   Input,
   Label,
   Modal,
-  Spinner,
   Textarea,
 } from "@/components/ui";
 import { ApiError, projectsApi, workspacesApi } from "@/lib/api";
+import { ProjectDirectory } from "@/components/project-directory";
+import { Initials, DirectoryLoading } from "@/components/directory";
 import { formatDate } from "@/lib/format";
 import { roleTones } from "@/lib/roles";
-import type { Project, Workspace, WorkspaceRole } from "@/lib/types";
+import type {
+  Project,
+  ProjectSummary,
+  Workspace,
+  WorkspaceRole,
+} from "@/lib/types";
 
 export default function WorkspaceDetailPage() {
   const params = useParams<{ workspaceId: string }>();
@@ -27,7 +32,8 @@ export default function WorkspaceDetailPage() {
   const router = useRouter();
 
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
-  const [projects, setProjects] = useState<Project[]>([]);
+  const [projects, setProjects] = useState<ProjectSummary[]>([]);
+  const [createOpen, setCreateOpen] = useState(false);
   const [role, setRole] = useState<WorkspaceRole | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -114,6 +120,7 @@ export default function WorkspaceDetailPage() {
         key,
         description: projectDescription.trim() || undefined,
       });
+      setCreateOpen(false);
       setProjectName("");
       setProjectKey("");
       setProjectDescription("");
@@ -263,7 +270,7 @@ export default function WorkspaceDetailPage() {
       </Link>
 
       {loading ? (
-        <Spinner label="Loading workspace..." />
+        <DirectoryLoading label="Loading workspace..." />
       ) : loadError ? (
         <Card className="flex flex-col items-start gap-3 p-5">
           <ErrorText>{loadError}</ErrorText>
@@ -288,78 +295,49 @@ export default function WorkspaceDetailPage() {
         </Card>
       ) : workspace ? (
         <>
-          <Card className="p-5">
-            <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-200 pb-6">
+            <div className="flex min-w-0 items-center gap-3">
+              <Initials name={workspace.name} />
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <h1 className="truncate text-2xl font-semibold tracking-tight">
                     {workspace.name}
                   </h1>
-                  {role ? (
-                    <Badge tone={roleTones[role]}>{role}</Badge>
-                  ) : null}
+                  {role && <Badge tone={roleTones[role]}>{role}</Badge>}
                 </div>
-                <p className="mt-1 font-mono text-xs text-zinc-500">
-                  {workspace.slug}
+                <p className="mt-1 text-xs text-zinc-500">
+                  {workspace._count?.members ?? 0}{" "}
+                  {workspace._count?.members === 1 ? "member" : "members"}{" "}
+                  &middot; Created {formatDate(workspace.createdAt)}
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <Link
-                  href={`/workspaces/${workspaceId}/members`}
-                  className={buttonClass({ variant: "secondary", size: "sm" })}
-                >
-                  Members
-                </Link>
-                {canManageWorkspace ? (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={openSettings}
-                  >
-                    Settings
-                  </Button>
-                ) : null}
-              </div>
             </div>
-
-            <dl className="mt-4 flex flex-wrap gap-6 text-sm">
-              <div>
-                <dt className="text-xs uppercase tracking-wide text-zinc-400">
-                  Members
-                </dt>
-                <dd className="font-medium text-zinc-800">
-                  {workspace._count?.members ?? 0}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-xs uppercase tracking-wide text-zinc-400">
-                  Projects
-                </dt>
-                <dd className="font-medium text-zinc-800">
-                  {workspace._count?.projects ?? projects.length}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-xs uppercase tracking-wide text-zinc-400">
-                  Created
-                </dt>
-                <dd className="font-medium text-zinc-800">
-                  {formatDate(workspace.createdAt)}
-                </dd>
-              </div>
-            </dl>
-          </Card>
-
-          <Card className="p-5">
-            <h2 className="text-sm font-semibold text-zinc-900">
-              Create project
-            </h2>
+            <div className="flex gap-2">
+              <Link
+                href={`/workspaces/${workspaceId}/members`}
+                className={buttonClass({ variant: "secondary", size: "sm" })}
+              >
+                Members
+              </Link>
+              {canManageWorkspace && (
+                <Button variant="secondary" size="sm" onClick={openSettings}>
+                  Settings
+                </Button>
+              )}
+            </div>
+          </div>
+          <Modal
+            title="Create project"
+            open={createOpen}
+            onClose={() => !creating && setCreateOpen(false)}
+          >
             <form className="mt-3 space-y-3" onSubmit={handleCreateProject}>
               <div className="grid gap-3 sm:grid-cols-[1fr_10rem]">
                 <div className="space-y-1.5">
                   <Label htmlFor="project-name">Name</Label>
                   <Input
                     id="project-name"
+                    autoFocus
                     placeholder="Project name"
                     required
                     maxLength={100}
@@ -400,92 +378,39 @@ export default function WorkspaceDetailPage() {
                 />
               </div>
               {createError ? <ErrorText>{createError}</ErrorText> : null}
-              <div className="flex justify-end">
+              <div className="flex justify-end gap-2">
+                <Button
+                  variant="secondary"
+                  disabled={creating}
+                  onClick={() => setCreateOpen(false)}
+                >
+                  Cancel
+                </Button>
                 <Button type="submit" disabled={creating}>
                   {creating ? "Creating..." : "Create project"}
                 </Button>
               </div>
             </form>
-          </Card>
-
-          <section className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-semibold tracking-tight">
-                Projects
-              </h2>
-              <span className="text-sm text-zinc-500">
-                {projects.length} total
-              </span>
-            </div>
-
-            {projects.length === 0 ? (
-              <EmptyState
-                title="No projects yet"
-                description="Create a project above to start tracking work."
-              />
-            ) : (
-              <ul className="space-y-3">
-                {projects.map((project) => (
-                  <li key={project.id}>
-                    <Card className="p-4">
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <Badge tone="blue">{project.key}</Badge>
-                            <p className="truncate text-sm font-semibold text-zinc-900">
-                              {project.name}
-                            </p>
-                          </div>
-                          {project.description ? (
-                            <p className="mt-2 max-w-2xl whitespace-pre-line text-sm text-zinc-600">
-                              {project.description}
-                            </p>
-                          ) : (
-                            <p className="mt-2 text-sm text-zinc-400">
-                              No description
-                            </p>
-                          )}
-                          <p className="mt-2 text-xs text-zinc-400">
-                            Created {formatDate(project.createdAt)}
-                          </p>
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                          <Link
-                            href={`/workspaces/${workspaceId}/projects/${project.id}`}
-                            className={buttonClass({
-                              variant: "secondary",
-                              size: "sm",
-                            })}
-                          >
-                            Issues
-                          </Link>
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            onClick={() => openEdit(project)}
-                          >
-                            Edit
-                          </Button>
-                          {canDelete ? (
-                            <Button
-                              variant="danger"
-                              size="sm"
-                              onClick={() => {
-                                setDeleteTarget(project);
-                                setDeleteError(null);
-                              }}
-                            >
-                              Delete
-                            </Button>
-                          ) : null}
-                        </div>
-                      </div>
-                    </Card>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
+          </Modal>
+          <ProjectDirectory
+            projects={projects}
+            onCreate={() => {
+              setProjectName("");
+              setProjectKey("");
+              setProjectDescription("");
+              setCreateError(null);
+              setCreateOpen(true);
+            }}
+            onEdit={openEdit}
+            onDelete={
+              canDelete
+                ? (project) => {
+                    setDeleteTarget(project);
+                    setDeleteError(null);
+                  }
+                : undefined
+            }
+          />
         </>
       ) : null}
 
@@ -498,11 +423,7 @@ export default function WorkspaceDetailPage() {
             <Button variant="secondary" onClick={() => setEditing(null)}>
               Cancel
             </Button>
-            <Button
-              type="submit"
-              form="edit-project-form"
-              disabled={saving}
-            >
+            <Button type="submit" form="edit-project-form" disabled={saving}>
               {saving ? "Saving..." : "Save changes"}
             </Button>
           </>
@@ -533,9 +454,7 @@ export default function WorkspaceDetailPage() {
               title="2-10 letters or numbers, starting with a letter"
               className="font-mono uppercase"
               value={editKey}
-              onChange={(event) =>
-                setEditKey(event.target.value.toUpperCase())
-              }
+              onChange={(event) => setEditKey(event.target.value.toUpperCase())}
             />
           </div>
           <div className="space-y-1.5">

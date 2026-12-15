@@ -26,10 +26,26 @@ export class ProjectsService {
   }
 
   async list(workspaceId: string) {
-    return this.prisma.project.findMany({
+    const projects = await this.prisma.project.findMany({
       where: { workspaceId },
       orderBy: { createdAt: 'desc' },
     });
+    const groups = await this.prisma.issue.groupBy({
+      by: ['projectId', 'status'],
+      where: { project: { workspaceId } },
+      _count: true,
+    });
+    const totals = new Map<string, { issueCount: number; completedIssueCount: number }>();
+    for (const group of groups) {
+      const counts = totals.get(group.projectId) ?? { issueCount: 0, completedIssueCount: 0 };
+      counts.issueCount += group._count;
+      if (group.status === 'DONE') counts.completedIssueCount += group._count;
+      totals.set(group.projectId, counts);
+    }
+    return projects.map((project) => ({
+      ...project,
+      ...(totals.get(project.id) ?? { issueCount: 0, completedIssueCount: 0 }),
+    }));
   }
 
   async getById(workspaceId: string, projectId: string) {

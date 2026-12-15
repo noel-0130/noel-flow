@@ -3,6 +3,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { ProjectsService } from './projects.service';
 
 const prismaMock = {
+  issue: { groupBy: jest.fn() },
   project: {
     findFirst: jest.fn(),
     findMany: jest.fn(),
@@ -67,9 +68,15 @@ describe('ProjectsService', () => {
 
   describe('list', () => {
     it('lists projects in the workspace', async () => {
-      prismaMock.project.findMany.mockResolvedValue([projectRecord]);
-
-      await expect(service.list('ws_1')).resolves.toEqual([projectRecord]);
+      prismaMock.project.findMany.mockResolvedValue([projectRecord, { ...projectRecord, id: 'empty' }]);
+      prismaMock.issue.groupBy.mockResolvedValue([
+        { projectId: 'proj_1', status: 'DONE', _count: 2 },
+        { projectId: 'proj_1', status: 'TODO', _count: 3 },
+      ]);
+      await expect(service.list('ws_1')).resolves.toMatchObject([
+        { id: 'proj_1', issueCount: 5, completedIssueCount: 2 },
+        { id: 'empty', issueCount: 0, completedIssueCount: 0 },
+      ]);
       expect(prismaMock.project.findMany).toHaveBeenCalledWith({
         where: { workspaceId: 'ws_1' },
         orderBy: { createdAt: 'desc' },

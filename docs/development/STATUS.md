@@ -92,6 +92,9 @@
 
 - [x] Stabilize the Playwright comment assertion (2026-12-15). The original text locator matched the draft and the posted comment during realtime delivery. The paragraph locator ignored the draft and matched one posted comment in Chrome. The full notifications spec passed three consecutive runs without retries using Playwright 1.66, Chrome and isolated Docker services with a temporary dev origin override.
 
+- [x] Phase 13.2 (2026-12-15) added workspace and project search, creation dialogs, colored initials, skeletons, project grid/list views and role-aware project actions. `GET /workspaces/:workspaceId/projects` now includes `issueCount` and `completedIssueCount` per project, counting current issues and DONE issues respectively. Progress reflects the latest list fetch. No migration required.
+- [x] Verified Phase 13.2 with 168 API and 106 web Jest tests, both lint/typecheck runs, Docker builds and the Playwright collaboration spec in Chrome against an isolated database. A separate desktop/mobile browser check confirmed 50% progress with one of two issues done, search, list switching and the mobile edit dialog.
+
 ## Pending Tasks (planned roadmap)
 
 - [x] Fix notification ticket navigation (2026-12-15): notification links now carry `?issue=<id>`, and the project page fetches that ticket through the existing scoped issue endpoint and opens its form with comments/activity independently of list pagination or filters. Added loading, unavailable-ticket error/retry, cancellation of stale requests, same-project ticket switching, and query cleanup on close/save/delete while preserving unrelated parameters. Regression tests reproduced the original missing ticket link/modal before the fix. Verified targeted ESLint, typecheck, all 99 web Jest tests (14 suites), Docker webpack production build/restart, and HTTP 200 for a seeded ticket URL. Browser end-to-end clicking was not executed.

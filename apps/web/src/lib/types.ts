@@ -56,6 +56,11 @@ export type Project = {
   updatedAt: string;
 };
 
+export type ProjectSummary = Project & {
+  issueCount: number;
+  completedIssueCount: number;
+};
+
 export type WorkspaceMember = {
   id: string;
   role: WorkspaceRole;
