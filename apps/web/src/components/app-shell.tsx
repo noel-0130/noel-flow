@@ -19,16 +19,16 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col">
       <header className="border-b border-zinc-200 bg-white">
-        <div className="mx-auto flex w-full max-w-5xl items-center justify-between px-6 py-3">
+        <div className="app-container flex items-center justify-between gap-4 py-3">
           <Link
             href="/workspaces"
             className="text-sm font-semibold tracking-tight text-zinc-900"
           >
             DevFlow
           </Link>
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 items-center gap-3">
             <NotificationsMenu />
-            <span className="hidden text-sm text-zinc-500 sm:inline">
+            <span className="hidden max-w-64 truncate text-sm text-zinc-500 sm:inline">
               {user?.email}
             </span>
             <Button
@@ -43,7 +43,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-8">
+      <main className="app-container flex-1 py-8">
         {children}
       </main>
     </div>

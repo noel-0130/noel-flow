@@ -86,6 +86,8 @@
 
 - [x] Add and run the explicit local demo seed (2026-12-15): API `seed:demo` command and `prisma/seed-demo.cjs`, documented in `SETUP.md`. Created **DevFlow Demo Studio** for the user-confirmed existing owner account: five projects, four demo teammates, 150 issues (30 per project; six per status in each project), 300 teammate comments, 570 activity entries, and 705 notifications (174 unread for the owner at seed time). Verified syntax, rejection of missing opt-in/remote targets/unregistered owner, and a second run with unchanged counts. Authenticated API smoke checks passed for all five project issue lists, status distribution, sample comments, activity feeds, and owner notifications; database checks confirmed five memberships and no self-notifications. Existing application test suites were not rerun for this seed-only change.
 
+- [x] Polish shared desktop layout (2026-12-15): authenticated header and content use a single 1440px maximum-width container with matching responsive gutters; workspace cards use three columns on wide screens; issue filters stack below the wide-desktop breakpoint and give search more room; Kanban columns grow to fill wide screens while retaining a 256px minimum and local horizontal scrolling. Long board titles wrap, list badges retain their width, and header email truncates. Verified in the rebuilt Docker web image: targeted ESLint, typecheck, production webpack build, and 8/8 existing app-shell/workspace tests pass (`NODE_ENV=test`). Web HTTP 200 and API health `ok`; browser visual review across viewport sizes remains pending.
+
 ## Pending Tasks (planned roadmap)
 
 - [ ] Phase 2 follow-up: decide default web build bundler (`next build --webpack` verified; Turbopack build hit OS symlink error in this environment).

@@ -132,7 +132,7 @@ export default function WorkspacesPage() {
           description="Create your first workspace above to start adding projects."
         />
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-2">
+        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {workspaces.map((workspace) => (
             <li key={workspace.id}>
               <Link

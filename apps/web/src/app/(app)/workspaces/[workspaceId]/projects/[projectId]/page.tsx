@@ -807,7 +807,7 @@ export default function ProjectIssuesPage() {
 
           <Card className="p-4">
             <form className="space-y-3" onSubmit={handleApplyFilters}>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,1.5fr)]">
                 <div className="space-y-1.5">
                   <Label htmlFor="filter-status">Status</Label>
                   <Select
@@ -923,7 +923,7 @@ export default function ProjectIssuesPage() {
           ) : view === "board" ? (
             <>
               {boardError ? <ErrorText>{boardError}</ErrorText> : null}
-              <div className="flex gap-3 overflow-x-auto pb-2">
+              <div className="flex w-full min-w-0 gap-3 overflow-x-auto pb-2">
                 {ISSUE_STATUSES.map((status) => {
                   const columnIssues = issues.filter(
                     (issue) => issue.status === status,
@@ -937,7 +937,7 @@ export default function ProjectIssuesPage() {
                         event.preventDefault();
                         handleDrop(status);
                       }}
-                      className="flex min-h-[18rem] w-64 shrink-0 flex-col rounded-lg border border-zinc-200 bg-zinc-50 p-2"
+                      className="flex min-h-[18rem] min-w-64 flex-1 basis-64 flex-col rounded-lg border border-zinc-200 bg-zinc-50 p-2"
                     >
                       <div className="flex items-center justify-between px-1 py-1">
                         <span className="text-xs font-semibold uppercase tracking-wide text-zinc-500">
@@ -975,7 +975,7 @@ export default function ProjectIssuesPage() {
                                 <span className="font-mono text-[11px] text-zinc-500">
                                   {projectKey}-{issue.number}
                                 </span>
-                                <p className="mt-1 text-sm font-medium text-zinc-900">
+                                <p className="mt-1 break-words text-sm font-medium text-zinc-900">
                                   {issue.title}
                                 </p>
                                 <div className="mt-2 flex flex-wrap gap-1">
@@ -1064,7 +1064,7 @@ export default function ProjectIssuesPage() {
                           · Created {formatDate(issue.createdAt)}
                         </p>
                       </div>
-                      <div className="flex flex-wrap items-center gap-1.5">
+                      <div className="flex shrink-0 flex-wrap items-center gap-1.5">
                         <Badge tone={issueTypeTones[issue.type]}>
                           {issueTypeLabels[issue.type]}
                         </Badge>
