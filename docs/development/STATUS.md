@@ -84,6 +84,8 @@
 
 - [x] Verify Docker Compose on the Windows laptop (2026-12-15): `docker compose up -d --build` built both application images and started all four services; PostgreSQL and Redis healthy, web returned HTTP 200 at `http://localhost:3000`, and `GET http://localhost:3001/health` returned `status: ok`. User confirmed the app works. Automated test suites were not rerun during this verification.
 
+- [x] Add and run the explicit local demo seed (2026-12-15): API `seed:demo` command and `prisma/seed-demo.cjs`, documented in `SETUP.md`. Created **DevFlow Demo Studio** for the user-confirmed existing owner account: five projects, four demo teammates, 150 issues (30 per project; six per status in each project), 300 teammate comments, 570 activity entries, and 705 notifications (174 unread for the owner at seed time). Verified syntax, rejection of missing opt-in/remote targets/unregistered owner, and a second run with unchanged counts. Authenticated API smoke checks passed for all five project issue lists, status distribution, sample comments, activity feeds, and owner notifications; database checks confirmed five memberships and no self-notifications. Existing application test suites were not rerun for this seed-only change.
+
 ## Pending Tasks (planned roadmap)
 
 - [ ] Phase 2 follow-up: decide default web build bundler (`next build --webpack` verified; Turbopack build hit OS symlink error in this environment).

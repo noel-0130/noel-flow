@@ -131,6 +131,21 @@ docker compose down              # add -v to drop the database and Redis volumes
 - `CORS_ORIGIN` and `NEXT_PUBLIC_API_URL` are overridable from the shell or a root `.env` file. `NEXT_PUBLIC_API_URL` is inlined into the web bundle at **build** time, so changing it requires rebuilding the `web` image.
 - Sentry is optional: set `SENTRY_DSN` (API) and `NEXT_PUBLIC_SENTRY_DSN` (web, inlined at build time) in the shell or a root `.env` file before `docker compose up --build`.
 
+### Local demo data
+
+Register an account in the local app first, then replace `your-account@example.com` below with its email. From the repository root, run:
+
+```bash
+docker compose cp apps/api/prisma/seed-demo.cjs api:/repo/apps/api/prisma/seed-demo.cjs
+docker compose exec -T -e SEED_OWNER_EMAIL=your-account@example.com api node prisma/seed-demo.cjs --local-demo
+```
+
+Copying the script also works with an already-built API image. After rebuilding the image, the script and `pnpm seed:demo` command are included automatically. For a non-Docker API environment with `DATABASE_URL` and `SEED_OWNER_EMAIL` already set, use `pnpm --filter @devflow/api seed:demo`.
+
+The seed accepts only a `devflow` database on `db`, `localhost`, or `127.0.0.1`. It never runs at application startup. It adds one **DevFlow Demo Studio** workspace owned by the existing account, four demo teammates (one admin and three members), five projects, 150 issues (30 per project, six per status), 300 teammate comments, activity history, and read/unread assignment, status, and comment notifications. Types, priorities, reporters, and assignees vary; some issues are unassigned.
+
+The entire seed is transactional and serialized per owner. Rerunning it skips the existing demo workspace without resetting edits, adding duplicates, or deleting existing data. Demo teammate accounts use `example.com` addresses and a randomly generated password that is not exposed; sign in with your existing owner account to explore the workspace. Refresh the app after seeding because direct database writes do not emit Socket.IO events.
+
 ### Cloud Shell and remote IDE previews
 
 In a cloud IDE, `localhost` in the browser is **not** the remote VM, so the app must use the forwarded preview URLs. Google Cloud Shell exposes a port as `https://<port>-<hostname>.<region>.cloudshell.dev` (hostname from `hostname`, region from the instance zone). Preview **both** ports (Web Preview → Change port → 3000 and 3001), then rebuild with the public URLs:
