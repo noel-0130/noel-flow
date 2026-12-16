@@ -203,12 +203,14 @@ export function EmptyState({
 export function Modal({
   open,
   title,
+  size = "default",
   onClose,
   children,
   footer,
 }: {
   open: boolean;
   title: string;
+  size?: "default" | "wide";
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
@@ -225,7 +227,10 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col rounded-lg bg-white shadow-xl"
+        className={cn(
+          "flex max-h-[calc(100dvh-2rem)] w-full flex-col rounded-lg bg-white shadow-xl",
+          size === "wide" ? "max-w-3xl" : "max-w-lg",
+        )}
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex shrink-0 items-center justify-between border-b border-zinc-200 px-5 py-3">
