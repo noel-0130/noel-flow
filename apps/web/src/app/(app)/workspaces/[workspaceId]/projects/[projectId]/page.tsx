@@ -24,6 +24,7 @@ import {
   projectsApi,
   workspacesApi,
 } from "@/lib/api";
+import { emptyIssueDraft, IssueFormFields } from "@/components/issue-form-fields";
 import { describeActivity } from "@/lib/activity";
 import { useAuth } from "@/lib/auth-context";
 import { formatDate, formatDateTime } from "@/lib/format";
@@ -105,12 +106,7 @@ export default function ProjectIssuesPage() {
   const [filtersExpanded, setFiltersExpanded] = useState(false);
 
   const [createOpen, setCreateOpen] = useState(false);
-  const [createTitle, setCreateTitle] = useState("");
-  const [createDescription, setCreateDescription] = useState("");
-  const [createStatus, setCreateStatus] = useState<IssueStatus>("BACKLOG");
-  const [createPriority, setCreatePriority] = useState<IssuePriority>("MEDIUM");
-  const [createType, setCreateType] = useState<IssueType>("TASK");
-  const [createAssignee, setCreateAssignee] = useState("");
+  const [createDraft, setCreateDraft] = useState(emptyIssueDraft);
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
 
@@ -118,12 +114,7 @@ export default function ProjectIssuesPage() {
   const [linkedIssueLoading, setLinkedIssueLoading] = useState(false);
   const [linkedIssueError, setLinkedIssueError] = useState<string | null>(null);
   const [linkedIssueRetry, setLinkedIssueRetry] = useState(0);
-  const [editTitle, setEditTitle] = useState("");
-  const [editDescription, setEditDescription] = useState("");
-  const [editStatus, setEditStatus] = useState<IssueStatus>("BACKLOG");
-  const [editPriority, setEditPriority] = useState<IssuePriority>("MEDIUM");
-  const [editType, setEditType] = useState<IssueType>("TASK");
-  const [editAssignee, setEditAssignee] = useState("");
+  const [editDraft, setEditDraft] = useState(emptyIssueDraft);
   const [saving, setSaving] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
 
@@ -475,19 +466,14 @@ export default function ProjectIssuesPage() {
   }
 
   function openCreate() {
-    setCreateTitle("");
-    setCreateDescription("");
-    setCreateStatus("BACKLOG");
-    setCreatePriority("MEDIUM");
-    setCreateType("TASK");
-    setCreateAssignee("");
+    setCreateDraft(emptyIssueDraft);
     setCreateError(null);
     setCreateOpen(true);
   }
 
   async function handleCreateIssue(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const title = createTitle.trim();
+    const title = createDraft.title.trim();
 
     if (!title) {
       setCreateError("Title is required");
@@ -500,11 +486,11 @@ export default function ProjectIssuesPage() {
     try {
       await issuesApi.create(workspaceId, projectId, {
         title,
-        description: createDescription.trim() || undefined,
-        status: createStatus,
-        priority: createPriority,
-        type: createType,
-        assigneeId: createAssignee || undefined,
+        description: createDraft.description.trim() || undefined,
+        status: createDraft.status,
+        priority: createDraft.priority,
+        type: createDraft.type,
+        assigneeId: createDraft.assigneeId || undefined,
       });
       setCreateOpen(false);
       refreshIssues();
@@ -519,12 +505,14 @@ export default function ProjectIssuesPage() {
 
   const openIssue = useCallback((issue: Issue) => {
     setSelected(issue);
-    setEditTitle(issue.title);
-    setEditDescription(issue.description ?? "");
-    setEditStatus(issue.status);
-    setEditPriority(issue.priority);
-    setEditType(issue.type);
-    setEditAssignee(issue.assigneeId ?? "");
+    setEditDraft({
+      title: issue.title,
+      description: issue.description ?? "",
+      status: issue.status,
+      priority: issue.priority,
+      type: issue.type,
+      assigneeId: issue.assigneeId ?? "",
+    });
     setEditError(null);
     setComments([]);
     setCommentsLoading(true);
@@ -680,7 +668,7 @@ export default function ProjectIssuesPage() {
     event.preventDefault();
     if (!selected) return;
 
-    const title = editTitle.trim();
+    const title = editDraft.title.trim();
     if (!title) {
       setEditError("Title is required");
       return;
@@ -692,11 +680,11 @@ export default function ProjectIssuesPage() {
     try {
       await issuesApi.update(workspaceId, projectId, selected.id, {
         title,
-        description: editDescription.trim(),
-        status: editStatus,
-        priority: editPriority,
-        type: editType,
-        assigneeId: editAssignee || null,
+        description: editDraft.description.trim(),
+        status: editDraft.status,
+        priority: editDraft.priority,
+        type: editDraft.type,
+        assigneeId: editDraft.assigneeId || null,
       });
       closeIssue();
       refreshIssues();
@@ -1177,6 +1165,7 @@ export default function ProjectIssuesPage() {
 
       <Modal
         open={createOpen}
+        size="wide"
         title="New issue"
         onClose={() => setCreateOpen(false)}
         footer={
@@ -1195,103 +1184,19 @@ export default function ProjectIssuesPage() {
           className="space-y-4"
           onSubmit={handleCreateIssue}
         >
-          <div className="space-y-1.5">
-            <Label htmlFor="create-title">Title</Label>
-            <Input
-              id="create-title"
-              required
-              maxLength={200}
-              placeholder="Short summary"
-              value={createTitle}
-              onChange={(event) => setCreateTitle(event.target.value)}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="create-description">Description (optional)</Label>
-            <Textarea
-              id="create-description"
-              rows={4}
-              maxLength={5000}
-              placeholder="Add details, steps to reproduce, or acceptance criteria"
-              value={createDescription}
-              onChange={(event) => setCreateDescription(event.target.value)}
-            />
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="create-status">Status</Label>
-              <Select
-                id="create-status"
-                className="w-full"
-                value={createStatus}
-                onChange={(event) =>
-                  setCreateStatus(event.target.value as IssueStatus)
-                }
-              >
-                {ISSUE_STATUSES.map((status) => (
-                  <option key={status} value={status}>
-                    {issueStatusLabels[status]}
-                  </option>
-                ))}
-              </Select>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="create-priority">Priority</Label>
-              <Select
-                id="create-priority"
-                className="w-full"
-                value={createPriority}
-                onChange={(event) =>
-                  setCreatePriority(event.target.value as IssuePriority)
-                }
-              >
-                {ISSUE_PRIORITIES.map((priority) => (
-                  <option key={priority} value={priority}>
-                    {issuePriorityLabels[priority]}
-                  </option>
-                ))}
-              </Select>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="create-type">Type</Label>
-              <Select
-                id="create-type"
-                className="w-full"
-                value={createType}
-                onChange={(event) =>
-                  setCreateType(event.target.value as IssueType)
-                }
-              >
-                {ISSUE_TYPES.map((type) => (
-                  <option key={type} value={type}>
-                    {issueTypeLabels[type]}
-                  </option>
-                ))}
-              </Select>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="create-assignee">Assignee</Label>
-              <Select
-                id="create-assignee"
-                className="w-full"
-                value={createAssignee}
-                onChange={(event) => setCreateAssignee(event.target.value)}
-              >
-                <option value="">Unassigned</option>
-                {members.map((member) => (
-                  <option key={member.user.id} value={member.user.id}>
-                    {member.user.email}
-                  </option>
-                ))}
-              </Select>
-            </div>
-          </div>
+          <IssueFormFields
+            mode="create"
+            draft={createDraft}
+            onChange={setCreateDraft}
+            members={members}
+          />
           {createError ? <ErrorText>{createError}</ErrorText> : null}
         </form>
       </Modal>
 
       <Modal
         open={selected !== null}
+        size="wide"
         title={
           selected ? `Issue ${projectKey}-${selected.number}` : "Issue details"
         }
@@ -1322,7 +1227,7 @@ export default function ProjectIssuesPage() {
         }
       >
         {selected ? (
-          <div className="space-y-6">
+          <div className="space-y-6 wrap-anywhere">
             <form
               id="edit-issue-form"
               className="space-y-4"
@@ -1332,95 +1237,12 @@ export default function ProjectIssuesPage() {
                 Reported by {selected.reporter.email} · Created{" "}
                 {formatDate(selected.createdAt)}
               </p>
-              <div className="space-y-1.5">
-                <Label htmlFor="edit-title">Title</Label>
-                <Input
-                  id="edit-title"
-                  required
-                  maxLength={200}
-                  value={editTitle}
-                  onChange={(event) => setEditTitle(event.target.value)}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="edit-description">Description</Label>
-                <Textarea
-                  id="edit-description"
-                  rows={5}
-                  maxLength={5000}
-                  value={editDescription}
-                  onChange={(event) => setEditDescription(event.target.value)}
-                />
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label htmlFor="edit-status">Status</Label>
-                  <Select
-                    id="edit-status"
-                    className="w-full"
-                    value={editStatus}
-                    onChange={(event) =>
-                      setEditStatus(event.target.value as IssueStatus)
-                    }
-                  >
-                    {ISSUE_STATUSES.map((status) => (
-                      <option key={status} value={status}>
-                        {issueStatusLabels[status]}
-                      </option>
-                    ))}
-                  </Select>
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="edit-priority">Priority</Label>
-                  <Select
-                    id="edit-priority"
-                    className="w-full"
-                    value={editPriority}
-                    onChange={(event) =>
-                      setEditPriority(event.target.value as IssuePriority)
-                    }
-                  >
-                    {ISSUE_PRIORITIES.map((priority) => (
-                      <option key={priority} value={priority}>
-                        {issuePriorityLabels[priority]}
-                      </option>
-                    ))}
-                  </Select>
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="edit-type">Type</Label>
-                  <Select
-                    id="edit-type"
-                    className="w-full"
-                    value={editType}
-                    onChange={(event) =>
-                      setEditType(event.target.value as IssueType)
-                    }
-                  >
-                    {ISSUE_TYPES.map((type) => (
-                      <option key={type} value={type}>
-                        {issueTypeLabels[type]}
-                      </option>
-                    ))}
-                  </Select>
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="edit-assignee">Assignee</Label>
-                  <Select
-                    id="edit-assignee"
-                    className="w-full"
-                    value={editAssignee}
-                    onChange={(event) => setEditAssignee(event.target.value)}
-                  >
-                    <option value="">Unassigned</option>
-                    {members.map((member) => (
-                      <option key={member.user.id} value={member.user.id}>
-                        {member.user.email}
-                      </option>
-                    ))}
-                  </Select>
-                </div>
-              </div>
+              <IssueFormFields
+                mode="edit"
+                draft={editDraft}
+                onChange={setEditDraft}
+                members={members}
+              />
               {editError ? <ErrorText>{editError}</ErrorText> : null}
             </form>
 
