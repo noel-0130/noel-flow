@@ -102,6 +102,7 @@ export default function ProjectIssuesPage() {
   const [filterType, setFilterType] = useState<"" | IssueType>("");
   const [filterAssignee, setFilterAssignee] = useState("");
   const [filterQuery, setFilterQuery] = useState("");
+  const [filtersExpanded, setFiltersExpanded] = useState(false);
 
   const [createOpen, setCreateOpen] = useState(false);
   const [createTitle, setCreateTitle] = useState("");
@@ -736,13 +737,13 @@ export default function ProjectIssuesPage() {
   }
 
   const canDelete = role === "OWNER" || role === "ADMIN";
-  const hasFilters = Boolean(
-    applied.status ||
-    applied.priority ||
-    applied.type ||
-    applied.assigneeId ||
-    applied.q,
-  );
+  const activeFilterCount = [
+    applied.status,
+    applied.priority,
+    applied.type,
+    applied.assigneeId,
+  ].filter(Boolean).length;
+  const hasFilters = activeFilterCount > 0 || Boolean(applied.q);
   const projectKey = project?.key ?? "";
 
   return (
@@ -837,6 +838,7 @@ export default function ProjectIssuesPage() {
                   <Button
                     size="sm"
                     variant={view === "list" ? "secondary" : "ghost"}
+                    aria-pressed={view === "list"}
                     onClick={() => switchView("list")}
                   >
                     List
@@ -844,6 +846,7 @@ export default function ProjectIssuesPage() {
                   <Button
                     size="sm"
                     variant={view === "board" ? "secondary" : "ghost"}
+                    aria-pressed={view === "board"}
                     onClick={() => switchView("board")}
                   >
                     Board
@@ -856,88 +859,104 @@ export default function ProjectIssuesPage() {
 
           <Card className="p-4">
             <form className="space-y-3" onSubmit={handleApplyFilters}>
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,1.5fr)]">
-                <div className="space-y-1.5">
-                  <Label htmlFor="filter-status">Status</Label>
-                  <Select
-                    id="filter-status"
-                    className="w-full"
-                    value={filterStatus}
-                    onChange={(event) =>
-                      setFilterStatus(event.target.value as "" | IssueStatus)
-                    }
+              <div className="grid gap-3 xl:grid-cols-[minmax(12rem,1.5fr)_minmax(0,4fr)]">
+                <div className="flex items-end gap-2">
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <Label htmlFor="filter-query">Search title</Label>
+                    <Input
+                      id="filter-query"
+                      maxLength={100}
+                      placeholder="Search issues..."
+                      value={filterQuery}
+                      onChange={(event) => setFilterQuery(event.target.value)}
+                    />
+                  </div>
+                  <Button
+                    variant="secondary"
+                    className="sm:hidden"
+                    aria-expanded={filtersExpanded}
+                    aria-controls="issue-filter-fields"
+                    onClick={() => setFiltersExpanded((expanded) => !expanded)}
                   >
-                    <option value="">All statuses</option>
-                    {ISSUE_STATUSES.map((status) => (
-                      <option key={status} value={status}>
-                        {issueStatusLabels[status]}
-                      </option>
-                    ))}
-                  </Select>
+                    Filters{activeFilterCount > 0 && ` (${activeFilterCount})`}
+                  </Button>
                 </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="filter-priority">Priority</Label>
-                  <Select
-                    id="filter-priority"
-                    className="w-full"
-                    value={filterPriority}
-                    onChange={(event) =>
-                      setFilterPriority(
-                        event.target.value as "" | IssuePriority,
-                      )
-                    }
-                  >
-                    <option value="">All priorities</option>
-                    {ISSUE_PRIORITIES.map((priority) => (
-                      <option key={priority} value={priority}>
-                        {issuePriorityLabels[priority]}
-                      </option>
-                    ))}
-                  </Select>
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="filter-type">Type</Label>
-                  <Select
-                    id="filter-type"
-                    className="w-full"
-                    value={filterType}
-                    onChange={(event) =>
-                      setFilterType(event.target.value as "" | IssueType)
-                    }
-                  >
-                    <option value="">All types</option>
-                    {ISSUE_TYPES.map((type) => (
-                      <option key={type} value={type}>
-                        {issueTypeLabels[type]}
-                      </option>
-                    ))}
-                  </Select>
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="filter-assignee">Assignee</Label>
-                  <Select
-                    id="filter-assignee"
-                    className="w-full"
-                    value={filterAssignee}
-                    onChange={(event) => setFilterAssignee(event.target.value)}
-                  >
-                    <option value="">All assignees</option>
-                    {members.map((member) => (
-                      <option key={member.user.id} value={member.user.id}>
-                        {member.user.email}
-                      </option>
-                    ))}
-                  </Select>
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="filter-query">Search title</Label>
-                  <Input
-                    id="filter-query"
-                    maxLength={100}
-                    placeholder="Search issues..."
-                    value={filterQuery}
-                    onChange={(event) => setFilterQuery(event.target.value)}
-                  />
+                <div
+                  id="issue-filter-fields"
+                  className={`${filtersExpanded ? "grid" : "hidden"} gap-3 sm:grid sm:grid-cols-2 xl:grid-cols-4`}
+                >
+                  <div className="space-y-1.5">
+                    <Label htmlFor="filter-status">Status</Label>
+                    <Select
+                      id="filter-status"
+                      className="w-full"
+                      value={filterStatus}
+                      onChange={(event) =>
+                        setFilterStatus(event.target.value as "" | IssueStatus)
+                      }
+                    >
+                      <option value="">All statuses</option>
+                      {ISSUE_STATUSES.map((status) => (
+                        <option key={status} value={status}>
+                          {issueStatusLabels[status]}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="filter-priority">Priority</Label>
+                    <Select
+                      id="filter-priority"
+                      className="w-full"
+                      value={filterPriority}
+                      onChange={(event) =>
+                        setFilterPriority(
+                          event.target.value as "" | IssuePriority,
+                        )
+                      }
+                    >
+                      <option value="">All priorities</option>
+                      {ISSUE_PRIORITIES.map((priority) => (
+                        <option key={priority} value={priority}>
+                          {issuePriorityLabels[priority]}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="filter-type">Type</Label>
+                    <Select
+                      id="filter-type"
+                      className="w-full"
+                      value={filterType}
+                      onChange={(event) =>
+                        setFilterType(event.target.value as "" | IssueType)
+                      }
+                    >
+                      <option value="">All types</option>
+                      {ISSUE_TYPES.map((type) => (
+                        <option key={type} value={type}>
+                          {issueTypeLabels[type]}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="filter-assignee">Assignee</Label>
+                    <Select
+                      id="filter-assignee"
+                      className="w-full"
+                      value={filterAssignee}
+                      onChange={(event) => setFilterAssignee(event.target.value)}
+                    >
+                      <option value="">All assignees</option>
+                      {members.map((member) => (
+                        <option key={member.user.id} value={member.user.id}>
+                          {member.user.email}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
                 </div>
               </div>
               <div className="flex flex-wrap justify-end gap-2">
@@ -979,20 +998,21 @@ export default function ProjectIssuesPage() {
                   );
 
                   return (
-                    <div
+                    <section
                       key={status}
+                      aria-label={issueStatusLabels[status]}
                       onDragOver={(event) => event.preventDefault()}
                       onDrop={(event) => {
                         event.preventDefault();
                         handleDrop(status);
                       }}
-                      className="flex min-h-[18rem] min-w-64 flex-1 basis-64 flex-col rounded-lg border border-zinc-200 bg-zinc-50 p-2"
+                      className="flex min-h-72 min-w-64 flex-1 basis-64 flex-col rounded-xl border border-zinc-200 bg-zinc-50 p-2.5 xl:min-w-48 xl:basis-48"
                     >
-                      <div className="flex items-center justify-between px-1 py-1">
-                        <span className="text-xs font-semibold uppercase tracking-wide text-zinc-500">
+                      <div className="flex items-center gap-2 px-1 pb-2 pt-1">
+                        <h2 className="text-sm font-semibold tracking-tight text-zinc-800">
                           {issueStatusLabels[status]}
-                        </span>
-                        <span className="text-xs text-zinc-400">
+                        </h2>
+                        <span className="rounded-full bg-zinc-200 px-2 text-xs font-medium tabular-nums text-zinc-600">
                           {columnIssues.length}
                         </span>
                       </div>
@@ -1011,37 +1031,33 @@ export default function ProjectIssuesPage() {
                             }}
                             onDragEnd={() => setDraggedIssueId(null)}
                           >
-                            <div
-                              className={`cursor-grab rounded-md border border-zinc-200 bg-white p-3 shadow-sm transition active:cursor-grabbing ${
+                            <button
+                              type="button"
+                              onClick={() => openIssue(issue)}
+                              className={`block w-full cursor-grab rounded-xl border border-zinc-200 bg-white p-3 text-left transition hover:border-indigo-300 hover:shadow-sm focus-visible:outline-2 focus-visible:outline-indigo-600 active:cursor-grabbing ${
                                 draggedIssueId === issue.id ? "opacity-50" : ""
                               }`}
                             >
-                              <button
-                                type="button"
-                                onClick={() => openIssue(issue)}
-                                className="block w-full text-left"
-                              >
-                                <span className="font-mono text-[11px] text-zinc-500">
-                                  {projectKey}-{issue.number}
-                                </span>
-                                <p className="mt-1 break-words text-sm font-medium text-zinc-900">
-                                  {issue.title}
-                                </p>
-                                <div className="mt-2 flex flex-wrap gap-1">
-                                  <Badge tone={issueTypeTones[issue.type]}>
-                                    {issueTypeLabels[issue.type]}
-                                  </Badge>
-                                  <Badge
-                                    tone={issuePriorityTones[issue.priority]}
-                                  >
-                                    {issuePriorityLabels[issue.priority]}
-                                  </Badge>
-                                </div>
-                                <p className="mt-2 truncate text-[11px] text-zinc-400">
-                                  {issue.assignee?.email ?? "Unassigned"}
-                                </p>
-                              </button>
-                            </div>
+                              <span className="font-mono text-[11px] text-zinc-500">
+                                {projectKey}-{issue.number}
+                              </span>
+                              <span className="mt-1 block wrap-anywhere text-sm font-semibold text-zinc-900">
+                                {issue.title}
+                              </span>
+                              <span className="mt-2 flex flex-wrap gap-1">
+                                <Badge tone={issueTypeTones[issue.type]}>
+                                  {issueTypeLabels[issue.type]}
+                                </Badge>
+                                <Badge
+                                  tone={issuePriorityTones[issue.priority]}
+                                >
+                                  {issuePriorityLabels[issue.priority]}
+                                </Badge>
+                              </span>
+                              <span className="mt-3 block truncate border-t border-zinc-100 pt-2 text-xs text-zinc-500">
+                                {issue.assignee?.email ?? "Unassigned"}
+                              </span>
+                            </button>
                           </li>
                         ))}
                         {columnIssues.length === 0 ? (
@@ -1050,7 +1066,7 @@ export default function ProjectIssuesPage() {
                           </li>
                         ) : null}
                       </ul>
-                    </div>
+                    </section>
                   );
                 })}
               </div>
