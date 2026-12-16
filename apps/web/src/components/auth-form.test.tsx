@@ -65,7 +65,7 @@ describe("AuthForm rendering", () => {
     const password = screen.getByLabelText("Password");
     expect(password).toHaveAttribute("minlength", "8");
     expect(password).toHaveAttribute("autocomplete", "new-password");
-    expect(password).toHaveAttribute("placeholder", "At least 8 characters");
+    expect(password).toHaveAccessibleDescription("Use 8 to 72 characters.");
     expect(
       screen.getByRole("button", { name: "Create account" }),
     ).toBeInTheDocument();
@@ -128,9 +128,7 @@ describe("AuthForm submission", () => {
     await browser.type(screen.getByLabelText("Password"), "wrong");
     await browser.click(screen.getByRole("button", { name: "Sign in" }));
 
-    expect(
-      await screen.findByText("Invalid email or password"),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Invalid email or password");
     expect(replace).not.toHaveBeenCalled();
   });
 

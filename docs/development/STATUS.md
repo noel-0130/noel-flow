@@ -100,6 +100,8 @@
 
 - [x] Phase 13.4 (2026-12-16) unified the create and edit ticket fields, placed properties beside the description on desktop and paired the property controls on phones. Long comment text wraps inside the dialog. Chrome checks with mocked API data at 375×667 and 1440×900 verified create, edit, unassign, footer visibility and zero horizontal overflow with a long description and comment history. Web lint, typecheck, webpack production build and 106 Jest tests passed.
 
+- [x] Phase 13.5 (2026-12-16) redesigned login and registration with a shared responsive layout, the workspace logo, persistent registration password guidance and accessible error alerts. Chrome checks with mocked API responses at 375×667 and 1440×900 covered switching pages, error recovery, successful submission and the redirect to workspaces for both flows. Web lint, typecheck, webpack production build and 106 Jest tests passed.
+
 ## Pending Tasks (planned roadmap)
 
 - [x] Fix notification ticket navigation (2026-12-15): notification links now carry `?issue=<id>`, and the project page fetches that ticket through the existing scoped issue endpoint and opens its form with comments/activity independently of list pagination or filters. Added loading, unavailable-ticket error/retry, cancellation of stale requests, same-project ticket switching, and query cleanup on close/save/delete while preserving unrelated parameters. Regression tests reproduced the original missing ticket link/modal before the fix. Verified targeted ESLint, typecheck, all 99 web Jest tests (14 suites), Docker webpack production build/restart, and HTTP 200 for a seeded ticket URL. Browser end-to-end clicking was not executed.

@@ -1,5 +1,6 @@
 ﻿import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { DevFlowMark } from "@/components/devflow-mark";
 import { useEffect, useState } from "react";
 import { projectsApi, workspacesApi } from "@/lib/api";
 import type { Project, WorkspaceListItem } from "@/lib/types";
@@ -82,9 +83,7 @@ export function WorkspaceNavigation({ nav, close }: { nav: Navigation; close: ()
   return (
     <nav aria-label="Workspace navigation" className="flex h-full flex-col gap-1 overflow-y-auto p-3 text-sm">
       <Link href="/workspaces" onClick={close} className="mb-4 flex items-center gap-2.5 px-2 py-2 text-lg font-bold tracking-tight">
-        <svg aria-hidden viewBox="0 0 32 32" className="size-8 rounded-lg bg-indigo-600 text-white">
-          <path fill="currentColor" d="M6 8h13l-4 5H6zm0 8h8l-4 5H6zm12-1h9l-8 10h-9z"/>
-        </svg>
+        <DevFlowMark />
         DevFlow
       </Link>
       <select aria-label="Switch workspace" value={nav.workspace?.id ?? ""}
