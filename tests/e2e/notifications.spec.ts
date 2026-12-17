@@ -74,7 +74,7 @@ test('core collaboration flow including in-app notifications', async ({ browser,
     await createDialog.getByLabel('Title', { exact: true }).fill('Notify assignee');
     await createDialog.locator('#create-assignee').selectOption(member.user.id);
     await createDialog.getByRole('button', { name: 'Create issue' }).click();
-    await expect(ownerPage.getByRole('link', { name: /Notify assignee/ })).toBeVisible();
+    await expect(ownerPage.getByRole('main').getByRole('link', { name: /Notify assignee/ })).toBeVisible();
 
     // Member sees assignment notification
     await openNotifications(memberPage);
@@ -98,10 +98,11 @@ test('core collaboration flow including in-app notifications', async ({ browser,
       await ownerPage.getByRole('button', { name: 'Refresh' }).click();
       await expect(ownerPage.getByText(/commented on .*Notify assignee/)).toBeVisible();
     }).toPass({ timeout: 15_000 });
-    await ownerPage.keyboard.press('Escape');
+    await ownerPage.getByRole('button', { name: 'Notifications', exact: true }).click();
+    await expect(ownerPage.getByRole('button', { name: 'Refresh' })).toBeHidden();
 
     // Owner previews the issue from the list, opens it, and changes status.
-    const ticketLink = ownerPage.getByRole('link', { name: /Notify assignee/ });
+    const ticketLink = ownerPage.getByRole('main').getByRole('link', { name: /Notify assignee/ });
     await ticketLink.hover();
     const preview = ownerPage.getByRole('tooltip');
     await expect(preview).toContainText('Backlog');
@@ -116,6 +117,7 @@ test('core collaboration flow including in-app notifications', async ({ browser,
     await ownerPage.getByRole('link', { name: 'Back to project' }).click();
     await expect(
       ownerPage
+        .getByRole('main')
         .getByRole('link', { name: /Notify assignee/ })
         .getByText('In progress', { exact: true }),
     ).toBeVisible();
