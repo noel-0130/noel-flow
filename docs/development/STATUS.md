@@ -118,6 +118,9 @@
 - [ ] Phase 11: CI/CD (GitHub Actions CI green on `main`; Docker images build in CI and the Compose stack runs locally; registry publishing and CD automation still pending).
 - [ ] Phase 12: Production deployment.
 
+- [x] Issue detail pages and compact previews. List, Kanban, and notifications open a dedicated issue URL with edit controls, comments, and activity. Desktop hover and keyboard focus reveal a compact preview. Previously shared issue links redirect to the detail page.
+- [ ] Add a rich-text issue description editor with headings, font and size options, bold, italic, lists, and alignment. Preserve existing plain-text descriptions.
+
 ## Important Technical Decisions
 
 - Stack baseline: Next.js + TS + Tailwind + shadcn/ui; NestJS + TS REST + Socket.IO; PostgreSQL + Prisma; Redis + BullMQ; Jest + Playwright + Sentry; pnpm + Turborepo + GitHub Actions.

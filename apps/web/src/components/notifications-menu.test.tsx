@@ -192,7 +192,7 @@ describe("NotificationsMenu", () => {
     });
     expect(link).toHaveAttribute(
       "href",
-      "/workspaces/workspace-1/projects/project-1?issue=issue-1",
+      "/workspaces/workspace-1/projects/project-1/issues/issue-1",
     );
     link.addEventListener("click", (event) => event.preventDefault());
     await browser.click(link);

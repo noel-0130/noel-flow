@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   Badge,
   Button,
@@ -14,20 +14,17 @@ import {
   Modal,
   Select,
   Spinner,
-  Textarea,
 } from "@/components/ui";
 import {
   ApiError,
-  activityApi,
-  commentsApi,
   issuesApi,
   projectsApi,
   workspacesApi,
 } from "@/lib/api";
 import { emptyIssueDraft, IssueFormFields } from "@/components/issue-form-fields";
-import { describeActivity } from "@/lib/activity";
-import { useAuth } from "@/lib/auth-context";
-import { formatDate, formatDateTime } from "@/lib/format";
+import { IssuePreviewLink } from "@/components/issue-preview-link";
+import { issueHref } from "@/lib/issue-href";
+import { formatDate } from "@/lib/format";
 import { createProjectSocket } from "@/lib/realtime";
 import {
   ISSUE_PRIORITIES,
@@ -41,8 +38,6 @@ import {
   issueTypeTones,
 } from "@/lib/issues";
 import type {
-  Activity,
-  Comment,
   Issue,
   IssuePriority,
   IssueStatus,
@@ -50,7 +45,6 @@ import type {
   Project,
   Workspace,
   WorkspaceMember,
-  WorkspaceRole,
 } from "@/lib/types";
 
 const PAGE_SIZE = 20;
@@ -72,15 +66,12 @@ export default function ProjectIssuesPage() {
   const workspaceId = params.workspaceId;
   const projectId = params.projectId;
   const searchParams = useSearchParams();
-  const linkedIssueId = searchParams.get("issue");
-  const pathname = usePathname();
+  const legacyQuery = searchParams.toString();
   const router = useRouter();
-  const { user } = useAuth();
 
   const [project, setProject] = useState<Project | null>(null);
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [members, setMembers] = useState<WorkspaceMember[]>([]);
-  const [role, setRole] = useState<WorkspaceRole | null>(null);
   const [metaLoading, setMetaLoading] = useState(true);
   const [metaError, setMetaError] = useState<string | null>(null);
   const [metaReloadKey, setMetaReloadKey] = useState(0);
@@ -110,40 +101,6 @@ export default function ProjectIssuesPage() {
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
 
-  const [selected, setSelected] = useState<Issue | null>(null);
-  const [linkedIssueLoading, setLinkedIssueLoading] = useState(false);
-  const [linkedIssueError, setLinkedIssueError] = useState<string | null>(null);
-  const [linkedIssueRetry, setLinkedIssueRetry] = useState(0);
-  const [editDraft, setEditDraft] = useState(emptyIssueDraft);
-  const [saving, setSaving] = useState(false);
-  const [editError, setEditError] = useState<string | null>(null);
-
-  const selectedId = selected?.id ?? null;
-  const selectedIdRef = useRef<string | null>(null);
-
-  const [comments, setComments] = useState<Comment[]>([]);
-  const [commentsLoading, setCommentsLoading] = useState(false);
-  const [commentsError, setCommentsError] = useState<string | null>(null);
-  const [commentsReloadKey, setCommentsReloadKey] = useState(0);
-  const [commentDraft, setCommentDraft] = useState("");
-  const [commentSubmitting, setCommentSubmitting] = useState(false);
-  const [commentFormError, setCommentFormError] = useState<string | null>(null);
-  const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
-  const [editingCommentBody, setEditingCommentBody] = useState("");
-  const [commentEditSaving, setCommentEditSaving] = useState(false);
-  const [commentActionError, setCommentActionError] = useState<string | null>(
-    null,
-  );
-
-  const [activities, setActivities] = useState<Activity[]>([]);
-  const [activitiesLoading, setActivitiesLoading] = useState(false);
-  const [activitiesError, setActivitiesError] = useState<string | null>(null);
-  const [activitiesReloadKey, setActivitiesReloadKey] = useState(0);
-
-  const [deleteTarget, setDeleteTarget] = useState<Issue | null>(null);
-  const [deleting, setDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-
   useEffect(() => {
     let active = true;
 
@@ -151,16 +108,12 @@ export default function ProjectIssuesPage() {
       projectsApi.get(workspaceId, projectId),
       workspacesApi.get(workspaceId),
       workspacesApi.listMembers(workspaceId),
-      workspacesApi.list(),
     ])
-      .then(([projectData, workspaceData, memberList, allWorkspaces]) => {
+      .then(([projectData, workspaceData, memberList]) => {
         if (!active) return;
         setProject(projectData);
         setWorkspace(workspaceData);
         setMembers(memberList);
-        setRole(
-          allWorkspaces.find((item) => item.id === workspaceId)?.role ?? null,
-        );
       })
       .catch((err) => {
         if (active) {
@@ -269,58 +222,6 @@ export default function ProjectIssuesPage() {
       },
     );
 
-    socket.on(
-      "comment:created",
-      (payload: { projectId: string; issueId: string; comment: Comment }) => {
-        if (payload.projectId !== projectId) return;
-        if (selectedIdRef.current !== payload.issueId) return;
-        setComments((items) =>
-          items.some((item) => item.id === payload.comment.id)
-            ? items.map((item) =>
-                item.id === payload.comment.id ? payload.comment : item,
-              )
-            : [...items, payload.comment],
-        );
-      },
-    );
-
-    socket.on(
-      "comment:updated",
-      (payload: { projectId: string; issueId: string; comment: Comment }) => {
-        if (payload.projectId !== projectId) return;
-        if (selectedIdRef.current !== payload.issueId) return;
-        setComments((items) =>
-          items.map((item) =>
-            item.id === payload.comment.id ? payload.comment : item,
-          ),
-        );
-      },
-    );
-
-    socket.on(
-      "comment:deleted",
-      (payload: { projectId: string; issueId: string; commentId: string }) => {
-        if (payload.projectId !== projectId) return;
-        if (selectedIdRef.current !== payload.issueId) return;
-        setComments((items) =>
-          items.filter((item) => item.id !== payload.commentId),
-        );
-      },
-    );
-
-    socket.on(
-      "activity:created",
-      (payload: { projectId: string; activity: Activity }) => {
-        if (payload.projectId !== projectId) return;
-        if (selectedIdRef.current !== payload.activity.issueId) return;
-        setActivities((items) =>
-          items.some((item) => item.id === payload.activity.id)
-            ? items
-            : [payload.activity, ...items],
-        );
-      },
-    );
-
     socket.connect();
 
     return () => {
@@ -330,62 +231,13 @@ export default function ProjectIssuesPage() {
   }, [workspaceId, projectId]);
 
   useEffect(() => {
-    selectedIdRef.current = selectedId;
-  }, [selectedId]);
-
-  useEffect(() => {
-    if (!selectedId) return;
-    let active = true;
-
-    commentsApi
-      .list(workspaceId, projectId, selectedId)
-      .then((result) => {
-        if (!active) return;
-        setComments(result.items);
-        setCommentsError(null);
-      })
-      .catch((err) => {
-        if (active) {
-          setCommentsError(
-            err instanceof ApiError ? err.message : "Failed to load comments",
-          );
-        }
-      })
-      .finally(() => {
-        if (active) setCommentsLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [workspaceId, projectId, selectedId, commentsReloadKey]);
-
-  useEffect(() => {
-    if (!selectedId) return;
-    let active = true;
-
-    activityApi
-      .list(workspaceId, projectId, { issueId: selectedId })
-      .then((result) => {
-        if (!active) return;
-        setActivities(result.items);
-        setActivitiesError(null);
-      })
-      .catch((err) => {
-        if (active) {
-          setActivitiesError(
-            err instanceof ApiError ? err.message : "Failed to load activity",
-          );
-        }
-      })
-      .finally(() => {
-        if (active) setActivitiesLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [workspaceId, projectId, selectedId, activitiesReloadKey]);
+    const query = new URLSearchParams(legacyQuery);
+    const linkedIssueId = query.get("issue");
+    if (!linkedIssueId) return;
+    query.delete("issue");
+    const remainingQuery = query.toString();
+    router.replace(`${issueHref(workspaceId, projectId, linkedIssueId)}${remainingQuery ? `?${remainingQuery}` : ""}`);
+  }, [workspaceId, projectId, legacyQuery, router]);
 
   function refreshIssues() {
     setIssuesLoading(true);
@@ -503,228 +355,6 @@ export default function ProjectIssuesPage() {
     }
   }
 
-  const openIssue = useCallback((issue: Issue) => {
-    setSelected(issue);
-    setEditDraft({
-      title: issue.title,
-      description: issue.description ?? "",
-      status: issue.status,
-      priority: issue.priority,
-      type: issue.type,
-      assigneeId: issue.assigneeId ?? "",
-    });
-    setEditError(null);
-    setComments([]);
-    setCommentsLoading(true);
-    setCommentsError(null);
-    setCommentDraft("");
-    setCommentFormError(null);
-    setEditingCommentId(null);
-    setCommentActionError(null);
-    setActivities([]);
-    setActivitiesLoading(true);
-    setActivitiesError(null);
-  }, []);
-
-  function closeIssue() {
-    setSelected(null);
-    if (linkedIssueId) {
-      const query = new URLSearchParams(searchParams.toString());
-      query.delete("issue");
-      const remainingQuery = query.toString();
-      router.replace(`${pathname}${remainingQuery ? `?${remainingQuery}` : ""}`, { scroll: false });
-    }
-  }
-
-  useEffect(() => {
-    let active = true;
-    async function loadLinkedIssue() {
-      setSelected(null);
-      setLinkedIssueError(null);
-      setLinkedIssueLoading(Boolean(linkedIssueId));
-      if (!linkedIssueId) return;
-      try {
-        const issue = await issuesApi.get(workspaceId, projectId, linkedIssueId);
-        if (active) openIssue(issue);
-      } catch {
-        if (active) {
-          setLinkedIssueError("Unable to open this ticket. It may have been deleted, you may no longer have access, or the connection may be unavailable.");
-        }
-      } finally {
-        if (active) setLinkedIssueLoading(false);
-      }
-    }
-    void loadLinkedIssue();
-    return () => { active = false; };
-  }, [workspaceId, projectId, linkedIssueId, linkedIssueRetry, openIssue]);
-
-  function upsertComment(comment: Comment) {
-    setComments((items) =>
-      items.some((item) => item.id === comment.id)
-        ? items.map((item) => (item.id === comment.id ? comment : item))
-        : [...items, comment],
-    );
-  }
-
-  function startEditComment(comment: Comment) {
-    setEditingCommentId(comment.id);
-    setEditingCommentBody(comment.body);
-    setCommentActionError(null);
-  }
-
-  function cancelEditComment() {
-    setEditingCommentId(null);
-    setEditingCommentBody("");
-    setCommentActionError(null);
-  }
-
-  function retryComments() {
-    setCommentsLoading(true);
-    setCommentsError(null);
-    setCommentsReloadKey((value) => value + 1);
-  }
-
-  function retryActivities() {
-    setActivitiesLoading(true);
-    setActivitiesError(null);
-    setActivitiesReloadKey((value) => value + 1);
-  }
-
-  async function handleCreateComment() {
-    if (!selected) return;
-
-    const body = commentDraft.trim();
-    if (!body) return;
-
-    setCommentSubmitting(true);
-    setCommentFormError(null);
-
-    try {
-      const comment = await commentsApi.create(
-        workspaceId,
-        projectId,
-        selected.id,
-        { body },
-      );
-      upsertComment(comment);
-      setCommentDraft("");
-    } catch (err) {
-      setCommentFormError(
-        err instanceof ApiError ? err.message : "Failed to post comment",
-      );
-    } finally {
-      setCommentSubmitting(false);
-    }
-  }
-
-  async function handleUpdateComment(comment: Comment) {
-    if (!selected) return;
-
-    const body = editingCommentBody.trim();
-    if (!body) {
-      setCommentActionError("Comment cannot be empty");
-      return;
-    }
-
-    setCommentEditSaving(true);
-    setCommentActionError(null);
-
-    try {
-      const updated = await commentsApi.update(
-        workspaceId,
-        projectId,
-        selected.id,
-        comment.id,
-        { body },
-      );
-      upsertComment(updated);
-      setEditingCommentId(null);
-    } catch (err) {
-      setCommentActionError(
-        err instanceof ApiError ? err.message : "Failed to update comment",
-      );
-    } finally {
-      setCommentEditSaving(false);
-    }
-  }
-
-  async function handleDeleteComment(comment: Comment) {
-    if (!selected) return;
-    if (!window.confirm("Delete this comment?")) return;
-
-    setCommentActionError(null);
-
-    try {
-      await commentsApi.remove(workspaceId, projectId, selected.id, comment.id);
-      setComments((items) => items.filter((item) => item.id !== comment.id));
-    } catch (err) {
-      setCommentActionError(
-        err instanceof ApiError ? err.message : "Failed to delete comment",
-      );
-    }
-  }
-
-  async function handleUpdateIssue(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!selected) return;
-
-    const title = editDraft.title.trim();
-    if (!title) {
-      setEditError("Title is required");
-      return;
-    }
-
-    setSaving(true);
-    setEditError(null);
-
-    try {
-      await issuesApi.update(workspaceId, projectId, selected.id, {
-        title,
-        description: editDraft.description.trim(),
-        status: editDraft.status,
-        priority: editDraft.priority,
-        type: editDraft.type,
-        assigneeId: editDraft.assigneeId || null,
-      });
-      closeIssue();
-      refreshIssues();
-    } catch (err) {
-      setEditError(
-        err instanceof ApiError ? err.message : "Failed to update issue",
-      );
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  function openDelete(issue: Issue) {
-    setDeleteTarget(issue);
-    setDeleteError(null);
-  }
-
-  async function handleDeleteIssue() {
-    if (!deleteTarget) return;
-
-    setDeleting(true);
-    setDeleteError(null);
-
-    try {
-      await issuesApi.remove(workspaceId, projectId, deleteTarget.id);
-      setDeleteTarget(null);
-      if (issues.length === 1 && skip > 0) {
-        setSkip(Math.max(0, skip - PAGE_SIZE));
-      }
-      refreshIssues();
-    } catch (err) {
-      setDeleteError(
-        err instanceof ApiError ? err.message : "Failed to delete issue",
-      );
-    } finally {
-      setDeleting(false);
-    }
-  }
-
-  const canDelete = role === "OWNER" || role === "ADMIN";
   const activeFilterCount = [
     applied.status,
     applied.priority,
@@ -742,16 +372,6 @@ export default function ProjectIssuesPage() {
       >
         Back to workspace
       </Link>
-
-      {linkedIssueLoading ? <Spinner label="Opening ticket..." /> : null}
-      {linkedIssueError ? (
-        <Card className="space-y-3 p-5">
-          <ErrorText>{linkedIssueError}</ErrorText>
-          <Button variant="secondary" size="sm" onClick={() => setLinkedIssueRetry((value) => value + 1)}>
-            Retry ticket
-          </Button>
-        </Card>
-      ) : null}
 
       {metaLoading ? (
         <Spinner label="Loading project..." />
@@ -1019,9 +639,10 @@ export default function ProjectIssuesPage() {
                             }}
                             onDragEnd={() => setDraggedIssueId(null)}
                           >
-                            <button
-                              type="button"
-                              onClick={() => openIssue(issue)}
+                            <IssuePreviewLink
+                              href={issueHref(workspaceId, projectId, issue.id)}
+                              issue={issue}
+                              draggable={false}
                               className={`block w-full cursor-grab rounded-xl border border-zinc-200 bg-white p-3 text-left transition hover:border-indigo-300 hover:shadow-sm focus-visible:outline-2 focus-visible:outline-indigo-600 active:cursor-grabbing ${
                                 draggedIssueId === issue.id ? "opacity-50" : ""
                               }`}
@@ -1045,7 +666,7 @@ export default function ProjectIssuesPage() {
                               <span className="mt-3 block truncate border-t border-zinc-100 pt-2 text-xs text-zinc-500">
                                 {issue.assignee?.email ?? "Unassigned"}
                               </span>
-                            </button>
+                            </IssuePreviewLink>
                           </li>
                         ))}
                         {columnIssues.length === 0 ? (
@@ -1096,9 +717,9 @@ export default function ProjectIssuesPage() {
               <ul className="divide-y divide-zinc-200">
                 {issues.map((issue) => (
                   <li key={issue.id}>
-                    <button
-                      type="button"
-                      onClick={() => openIssue(issue)}
+                    <IssuePreviewLink
+                      href={issueHref(workspaceId, projectId, issue.id)}
+                      issue={issue}
                       className="flex w-full flex-col gap-3 px-4 py-3 text-left transition hover:bg-zinc-50 sm:flex-row sm:items-center sm:justify-between"
                     >
                       <div className="min-w-0">
@@ -1128,7 +749,7 @@ export default function ProjectIssuesPage() {
                           {issueStatusLabels[issue.status]}
                         </Badge>
                       </div>
-                    </button>
+                    </IssuePreviewLink>
                   </li>
                 ))}
               </ul>
@@ -1192,277 +813,6 @@ export default function ProjectIssuesPage() {
           />
           {createError ? <ErrorText>{createError}</ErrorText> : null}
         </form>
-      </Modal>
-
-      <Modal
-        open={selected !== null}
-        size="wide"
-        title={
-          selected ? `Issue ${projectKey}-${selected.number}` : "Issue details"
-        }
-        onClose={closeIssue}
-        footer={
-          <>
-            {canDelete && selected ? (
-              <Button
-                variant="danger"
-                size="sm"
-                className="mr-auto"
-                onClick={() => {
-                  const target = selected;
-                  closeIssue();
-                  openDelete(target);
-                }}
-              >
-                Delete
-              </Button>
-            ) : null}
-            <Button variant="secondary" onClick={closeIssue}>
-              Cancel
-            </Button>
-            <Button type="submit" form="edit-issue-form" disabled={saving}>
-              {saving ? "Saving..." : "Save changes"}
-            </Button>
-          </>
-        }
-      >
-        {selected ? (
-          <div className="space-y-6 wrap-anywhere">
-            <form
-              id="edit-issue-form"
-              className="space-y-4"
-              onSubmit={handleUpdateIssue}
-            >
-              <p className="text-xs text-zinc-400">
-                Reported by {selected.reporter.email} · Created{" "}
-                {formatDate(selected.createdAt)}
-              </p>
-              <IssueFormFields
-                mode="edit"
-                draft={editDraft}
-                onChange={setEditDraft}
-                members={members}
-              />
-              {editError ? <ErrorText>{editError}</ErrorText> : null}
-            </form>
-
-            <div className="space-y-3 border-t border-zinc-200 pt-4">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-zinc-900">
-                  Comments
-                </h3>
-                <span className="text-xs text-zinc-400">{comments.length}</span>
-              </div>
-
-              {commentsLoading ? (
-                <p className="text-xs text-zinc-400">Loading comments...</p>
-              ) : commentsError ? (
-                <div className="space-y-2">
-                  <ErrorText>{commentsError}</ErrorText>
-                  <Button variant="secondary" size="sm" onClick={retryComments}>
-                    Try again
-                  </Button>
-                </div>
-              ) : comments.length === 0 ? (
-                <p className="text-xs text-zinc-400">No comments yet.</p>
-              ) : (
-                <ul className="space-y-3">
-                  {comments.map((comment) => {
-                    const isAuthor = user?.id === comment.authorId;
-                    const canRemove = isAuthor || canDelete;
-
-                    return (
-                      <li
-                        key={comment.id}
-                        className="rounded-md border border-zinc-200 p-3"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-xs font-medium text-zinc-700">
-                            {comment.author.email}
-                          </span>
-                          <span className="text-[11px] text-zinc-400">
-                            {formatDate(comment.createdAt)}
-                          </span>
-                        </div>
-                        {editingCommentId === comment.id ? (
-                          <div className="mt-2 space-y-2">
-                            <Textarea
-                              rows={3}
-                              maxLength={5000}
-                              value={editingCommentBody}
-                              onChange={(event) =>
-                                setEditingCommentBody(event.target.value)
-                              }
-                            />
-                            {commentActionError ? (
-                              <ErrorText>{commentActionError}</ErrorText>
-                            ) : null}
-                            <div className="flex gap-2">
-                              <Button
-                                size="sm"
-                                disabled={commentEditSaving}
-                                onClick={() => {
-                                  void handleUpdateComment(comment);
-                                }}
-                              >
-                                {commentEditSaving ? "Saving..." : "Save"}
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="secondary"
-                                onClick={cancelEditComment}
-                              >
-                                Cancel
-                              </Button>
-                            </div>
-                          </div>
-                        ) : (
-                          <>
-                            <p className="mt-1 whitespace-pre-line text-sm text-zinc-700">
-                              {comment.body}
-                            </p>
-                            {isAuthor || canRemove ? (
-                              <div className="mt-2 flex items-center gap-3">
-                                {isAuthor ? (
-                                  <button
-                                    type="button"
-                                    className="text-xs font-medium text-zinc-500 transition hover:text-zinc-900"
-                                    onClick={() => startEditComment(comment)}
-                                  >
-                                    Edit
-                                  </button>
-                                ) : null}
-                                {canRemove ? (
-                                  <button
-                                    type="button"
-                                    className="text-xs font-medium text-red-600 transition hover:text-red-700"
-                                    onClick={() => {
-                                      void handleDeleteComment(comment);
-                                    }}
-                                  >
-                                    Delete
-                                  </button>
-                                ) : null}
-                              </div>
-                            ) : null}
-                          </>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-
-              {commentActionError && editingCommentId === null ? (
-                <ErrorText>{commentActionError}</ErrorText>
-              ) : null}
-
-              <div className="space-y-2">
-                <Textarea
-                  rows={3}
-                  maxLength={5000}
-                  placeholder="Write a comment..."
-                  value={commentDraft}
-                  onChange={(event) => setCommentDraft(event.target.value)}
-                />
-                {commentFormError ? (
-                  <ErrorText>{commentFormError}</ErrorText>
-                ) : null}
-                <Button
-                  size="sm"
-                  disabled={commentSubmitting || !commentDraft.trim()}
-                  onClick={() => {
-                    void handleCreateComment();
-                  }}
-                >
-                  {commentSubmitting ? "Posting..." : "Comment"}
-                </Button>
-              </div>
-            </div>
-
-            <div className="space-y-3 border-t border-zinc-200 pt-4">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-zinc-900">
-                  Activity
-                </h3>
-                <span className="text-xs text-zinc-400">
-                  {activities.length}
-                </span>
-              </div>
-
-              {activitiesLoading ? (
-                <p className="text-xs text-zinc-400">Loading activity...</p>
-              ) : activitiesError ? (
-                <div className="space-y-2">
-                  <ErrorText>{activitiesError}</ErrorText>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={retryActivities}
-                  >
-                    Try again
-                  </Button>
-                </div>
-              ) : activities.length === 0 ? (
-                <p className="text-xs text-zinc-400">No activity yet.</p>
-              ) : (
-                <ul className="space-y-2">
-                  {activities.map((activity) => (
-                    <li
-                      key={activity.id}
-                      className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs"
-                    >
-                      <span className="font-medium text-zinc-700">
-                        {activity.actor.email}
-                      </span>
-                      <span className="text-zinc-600">
-                        {describeActivity(activity)}
-                      </span>
-                      <span className="text-[11px] text-zinc-400">
-                        {formatDateTime(activity.createdAt)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </div>
-        ) : null}
-      </Modal>
-
-      <Modal
-        open={deleteTarget !== null}
-        title="Delete issue"
-        onClose={() => setDeleteTarget(null)}
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setDeleteTarget(null)}>
-              Cancel
-            </Button>
-            <Button
-              variant="danger"
-              disabled={deleting}
-              onClick={() => {
-                void handleDeleteIssue();
-              }}
-            >
-              {deleting ? "Deleting..." : "Delete issue"}
-            </Button>
-          </>
-        }
-      >
-        <p className="text-sm text-zinc-600">
-          Delete{" "}
-          <span className="font-medium text-zinc-900">
-            {projectKey}-{deleteTarget?.number} {deleteTarget?.title}
-          </span>
-          ? This action cannot be undone.
-        </p>
-        {deleteError ? (
-          <div className="mt-2">
-            <ErrorText>{deleteError}</ErrorText>
-          </div>
-        ) : null}
       </Modal>
     </div>
   );

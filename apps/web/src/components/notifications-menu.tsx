@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { issueHref } from "@/lib/issue-href";
 import { useEffect, useRef, useState } from "react";
 import { notificationsApi } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
@@ -163,7 +164,7 @@ export function NotificationsMenu() {
             {items.map((n) => (
               <li key={n.id} className={`rounded px-2 py-2 ${n.readAt ? "" : "bg-zinc-50"}`}>
                 <Link
-                  href={`/workspaces/${n.workspaceId}/projects/${n.projectId}?issue=${encodeURIComponent(n.issueId)}`}
+                  href={issueHref(n.workspaceId, n.projectId, n.issueId)}
                   className="block text-sm text-zinc-800 hover:text-zinc-950"
                   onClick={() => {
                     if (!n.readAt) void markRead(n.id);

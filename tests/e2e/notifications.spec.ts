@@ -74,7 +74,7 @@ test('core collaboration flow including in-app notifications', async ({ browser,
     await createDialog.getByLabel('Title', { exact: true }).fill('Notify assignee');
     await createDialog.locator('#create-assignee').selectOption(member.user.id);
     await createDialog.getByRole('button', { name: 'Create issue' }).click();
-    await expect(ownerPage.getByRole('button', { name: /Notify assignee/ })).toBeVisible();
+    await expect(ownerPage.getByRole('link', { name: /Notify assignee/ })).toBeVisible();
 
     // Member sees assignment notification
     await openNotifications(memberPage);
@@ -82,20 +82,15 @@ test('core collaboration flow including in-app notifications', async ({ browser,
       await memberPage.getByRole('button', { name: 'Refresh' }).click();
       await expect(memberPage.getByText(/assigned you to .*Notify assignee/)).toBeVisible();
     }).toPass({ timeout: 15_000 });
-    await memberPage.keyboard.press('Escape');
-
-    // Member comments on issue
-    const projectUrl = ownerPage.url();
-    await memberPage.goto(projectUrl);
-    await memberPage.getByRole('button', { name: /Notify assignee/ }).click();
-    const memberIssueDialog = memberPage.getByRole('dialog', { name: /Issue / });
-    await memberIssueDialog.getByPlaceholder('Write a comment...').fill('Comment from member');
-    await memberIssueDialog.getByRole('button', { name: 'Comment', exact: true }).click();
+    // Member opens the assignment notification and comments on the issue.
+    await memberPage.getByRole('link', { name: /assigned you to .*Notify assignee/ }).click();
+    await expect(memberPage).toHaveURL(/\/issues\/[^/?]+$/);
+    const memberIssue = memberPage.getByRole('article', { name: 'Notify assignee' });
+    await memberIssue.getByPlaceholder('Write a comment...').fill('Comment from member');
+    await memberIssue.getByRole('button', { name: 'Comment', exact: true }).click();
     await expect(
-      memberIssueDialog.getByRole('paragraph').filter({ hasText: /^Comment from member$/ }),
+      memberIssue.getByRole('paragraph').filter({ hasText: /^Comment from member$/ }),
     ).toBeVisible();
-    await memberIssueDialog.getByRole('button', { name: 'Close', exact: true }).click();
-    await expect(memberIssueDialog).toBeHidden();
 
     // Owner sees comment notification
     await openNotifications(ownerPage);
@@ -105,15 +100,23 @@ test('core collaboration flow including in-app notifications', async ({ browser,
     }).toPass({ timeout: 15_000 });
     await ownerPage.keyboard.press('Escape');
 
-    // Owner changes status -> member notified
-    await ownerPage.getByRole('button', { name: /Notify assignee/ }).click();
-    const ownerIssueDialog = ownerPage.getByRole('dialog', { name: /Issue / });
-    await ownerIssueDialog.locator('#edit-status').selectOption('IN_PROGRESS');
-    await ownerIssueDialog.getByRole('button', { name: 'Save changes' }).click();
-    await expect(ownerIssueDialog).toBeHidden();
+    // Owner previews the issue from the list, opens it, and changes status.
+    const ticketLink = ownerPage.getByRole('link', { name: /Notify assignee/ });
+    await ticketLink.hover();
+    const preview = ownerPage.getByRole('tooltip');
+    await expect(preview).toContainText('Backlog');
+    await ownerPage.keyboard.press('Escape');
+    await expect(preview).toBeHidden();
+    await ticketLink.click();
+    await expect(ownerPage).toHaveURL(/\/issues\/[^/?]+$/);
+    const ownerIssue = ownerPage.getByRole('article', { name: 'Notify assignee' });
+    await ownerIssue.locator('#edit-status').selectOption('IN_PROGRESS');
+    await ownerIssue.getByRole('button', { name: 'Save changes' }).click();
+    await expect(ownerIssue.getByRole('status')).toHaveText('Changes saved.');
+    await ownerPage.getByRole('link', { name: 'Back to project' }).click();
     await expect(
       ownerPage
-        .getByRole('button', { name: /Notify assignee/ })
+        .getByRole('link', { name: /Notify assignee/ })
         .getByText('In progress', { exact: true }),
     ).toBeVisible();
 
