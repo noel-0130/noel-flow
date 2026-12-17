@@ -12,13 +12,7 @@ const sizes = ["12px", "14px", "16px", "18px", "24px"];
 const extensions = [
   StarterKit.configure({
     heading: { levels: [1, 2, 3] },
-    blockquote: false,
-    code: false,
-    codeBlock: false,
-    horizontalRule: false,
     link: false,
-    strike: false,
-    underline: false,
     trailingNode: false,
   }),
   TextStyle,
@@ -50,6 +44,12 @@ function formatState(editor: Editor) {
         editor.getAttributes("paragraph").textAlign ??
         "left",
     ),
+    underline: editor.isActive("underline"),
+    strike: editor.isActive("strike"),
+    quote: editor.isActive("blockquote"),
+    code: editor.isActive("code"),
+    canUndo: editor.can().undo(),
+    canRedo: editor.can().redo(),
     bold: editor.isActive("bold"),
     italic: editor.isActive("italic"),
     bullets: editor.isActive("bulletList"),
@@ -57,17 +57,46 @@ function formatState(editor: Editor) {
   };
 }
 
+export function DescriptionPreview({
+  text,
+  document,
+}: {
+  text: string;
+  document: JSONContent | null;
+}) {
+  const editor = useEditor({
+    immediatelyRender: false,
+    editable: false,
+    extensions,
+    content: document ?? plainDocument(text),
+    editorProps: { attributes: { class: "issue-description text-sm" } },
+  });
+  return editor ? (
+    <EditorContent editor={editor} />
+  ) : (
+    <p className="whitespace-pre-wrap text-sm">{text}</p>
+  );
+}
+
 type Props = {
   id: string;
+  autoFocus?: boolean;
   text: string;
   document: JSONContent | null;
   onChange: (text: string, document: JSONContent) => void;
 };
 
-export function DescriptionEditor({ id, text, document, onChange }: Props) {
+export function DescriptionEditor({
+  id,
+  text,
+  document,
+  onChange,
+  autoFocus = false,
+}: Props) {
   const [content] = useState(() => document ?? plainDocument(text));
   const editor = useEditor({
     immediatelyRender: false,
+    autofocus: autoFocus,
     extensions,
     content,
     editorProps: {
@@ -105,7 +134,64 @@ export function DescriptionEditor({ id, text, document, onChange }: Props) {
       />
     );
   const state = selectedFormatting ?? formatState(editor);
-  const buttons = [
+  const buttons: {
+    label: string;
+    active?: boolean;
+    disabled?: boolean;
+    display: React.ReactNode;
+    action: () => boolean;
+  }[] = [
+    {
+      label: "Undo",
+      disabled: !state.canUndo,
+      display: "?",
+      action: () => editor.chain().focus().undo().run(),
+    },
+    {
+      label: "Redo",
+      disabled: !state.canRedo,
+      display: "?",
+      action: () => editor.chain().focus().redo().run(),
+    },
+    {
+      label: "Underline",
+      active: state.underline,
+      display: <u>U</u>,
+      action: () => editor.chain().focus().toggleUnderline().run(),
+    },
+    {
+      label: "Strikethrough",
+      active: state.strike,
+      display: <s>S</s>,
+      action: () => editor.chain().focus().toggleStrike().run(),
+    },
+    {
+      label: "Inline code",
+      active: state.code,
+      display: "< >",
+      action: () => editor.chain().focus().toggleCode().run(),
+    },
+    {
+      label: "Code block",
+      display: "Code",
+      action: () => editor.chain().focus().toggleCodeBlock().run(),
+    },
+    {
+      label: "Quote",
+      active: state.quote,
+      display: "Quote",
+      action: () => editor.chain().focus().toggleBlockquote().run(),
+    },
+    {
+      label: "Divider",
+      display: "?",
+      action: () => editor.chain().focus().setHorizontalRule().run(),
+    },
+    {
+      label: "Clear formatting",
+      display: "Clear format",
+      action: () => editor.chain().focus().unsetAllMarks().clearNodes().run(),
+    },
     {
       label: "Bold",
       active: state.bold,
@@ -182,14 +268,15 @@ export function DescriptionEditor({ id, text, document, onChange }: Props) {
             <option key={v}>{v}</option>
           ))}
         </select>
-        {buttons.map(({ label, active, display, action }) => (
+        {buttons.map(({ label, active, disabled, display, action }) => (
           <button
             key={label}
             type="button"
             aria-label={label}
             title={label}
             aria-pressed={active}
-            className="min-w-7 rounded px-1.5 py-1 hover:bg-zinc-200 aria-pressed:bg-indigo-100 aria-pressed:text-indigo-800"
+            disabled={disabled}
+            className="min-w-7 rounded px-1.5 py-1 hover:bg-zinc-200 disabled:opacity-40 aria-pressed:bg-indigo-100 aria-pressed:text-indigo-800"
             onMouseDown={(event) => event.preventDefault()}
             onClick={action}
           >

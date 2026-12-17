@@ -28,6 +28,25 @@ const schema = new Schema({
       content: "inline*",
       attrs: { level: { validate: choice([1, 2, 3]) }, textAlign: alignment },
     },
+    blockquote: { group: "block", content: "block+" },
+    codeBlock: {
+      group: "block",
+      content: "text*",
+      marks: "",
+      attrs: {
+        language: {
+          default: null,
+          validate(value: unknown) {
+            if (
+              value !== null &&
+              (typeof value !== "string" || !/^[a-z0-9_+-]{1,30}$/i.test(value))
+            )
+              throw new RangeError("Invalid code language");
+          },
+        },
+      },
+    },
+    horizontalRule: { group: "block" },
     bulletList: { group: "block", content: "listItem+" },
     orderedList: {
       group: "block",
@@ -53,6 +72,9 @@ const schema = new Schema({
   marks: {
     bold: {},
     italic: {},
+    underline: {},
+    strike: {},
+    code: { excludes: "_" },
     textStyle: {
       attrs: {
         fontFamily: {

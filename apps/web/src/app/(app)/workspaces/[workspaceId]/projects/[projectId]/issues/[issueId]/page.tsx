@@ -1,6 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import {
+  DescriptionEditor,
+  DescriptionPreview,
+} from "@/components/description-editor";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import {
@@ -74,6 +78,13 @@ function IssueDetails({
   const [linkedIssueError, setLinkedIssueError] = useState<string | null>(null);
   const [linkedIssueRetry, setLinkedIssueRetry] = useState(0);
   const [editDraft, setEditDraft] = useState(emptyIssueDraft);
+  const [descriptionEdit, setDescriptionEdit] = useState<Pick<
+    typeof emptyIssueDraft,
+    "description" | "descriptionDoc"
+  > | null>(null);
+  const [descriptionSaving, setDescriptionSaving] = useState(false);
+  const [descriptionSaved, setDescriptionSaved] = useState(false);
+  const [descriptionError, setDescriptionError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
@@ -381,9 +392,47 @@ function IssueDetails({
     }
   }
 
+  function startDescriptionEdit() {
+    if (!selected) return;
+    setDescriptionError(null);
+    setDescriptionSaved(false);
+    setDescriptionEdit({
+      description: selected.description ?? "",
+      descriptionDoc: selected.descriptionDoc ?? null,
+    });
+  }
+
+  async function saveDescription() {
+    if (!selected || !descriptionEdit || saving || descriptionSaving) return;
+    setDescriptionSaving(true);
+    setDescriptionError(null);
+    try {
+      const updated = await issuesApi.update(
+        workspaceId,
+        projectId,
+        selected.id,
+        {
+          description: descriptionEdit.descriptionDoc
+            ? undefined
+            : descriptionEdit.description.trim(),
+          descriptionDoc: descriptionEdit.descriptionDoc ?? undefined,
+        },
+      );
+      setSelected(updated);
+      setDescriptionEdit(null);
+      setDescriptionSaved(true);
+    } catch (err) {
+      setDescriptionError(
+        err instanceof ApiError ? err.message : "Failed to save description",
+      );
+    } finally {
+      setDescriptionSaving(false);
+    }
+  }
+
   async function handleUpdateIssue(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!selected) return;
+    if (!selected || descriptionSaving || saving) return;
 
     const title = editDraft.title.trim();
     if (!title) {
@@ -402,8 +451,6 @@ function IssueDetails({
         selected.id,
         {
           title,
-          description: editDraft.descriptionDoc ? undefined : editDraft.description.trim(),
-          descriptionDoc: editDraft.descriptionDoc ?? undefined,
           status: editDraft.status,
           priority: editDraft.priority,
           type: editDraft.type,
@@ -505,6 +552,76 @@ function IssueDetails({
                   setSaved(false);
                 }}
                 members={members}
+                descriptionSlot={
+                  <section className="space-y-2" aria-label="Issue description">
+                    <div className="flex items-center justify-between gap-2">
+                      <h2 className="text-sm font-medium text-zinc-800">
+                        Description
+                      </h2>
+                      {!descriptionEdit && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={startDescriptionEdit}
+                          aria-label="Edit description"
+                        >
+                          <span aria-hidden="true">?</span> Edit
+                        </Button>
+                      )}
+                    </div>
+                    {descriptionEdit ? (
+                      <>
+                        <DescriptionEditor
+                          id="edit-description"
+                          autoFocus
+                          text={descriptionEdit.description}
+                          document={descriptionEdit.descriptionDoc}
+                          onChange={(description, descriptionDoc) =>
+                            setDescriptionEdit({ description, descriptionDoc })
+                          }
+                        />
+                        {descriptionError && (
+                          <ErrorText>{descriptionError}</ErrorText>
+                        )}
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            size="sm"
+                            disabled={
+                              saving ||
+                              descriptionSaving ||
+                              descriptionEdit.description.length > 5000
+                            }
+                            onClick={() => void saveDescription()}
+                          >
+                            {descriptionSaving
+                              ? "Saving..."
+                              : "Save description"}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            disabled={descriptionSaving}
+                            onClick={() => setDescriptionEdit(null)}
+                          >
+                            Cancel
+                          </Button>
+                        </div>
+                      </>
+                    ) : selected.description || selected.descriptionDoc ? (
+                      <DescriptionPreview
+                        text={selected.description ?? ""}
+                        document={selected.descriptionDoc ?? null}
+                      />
+                    ) : (
+                      <p className="text-sm text-zinc-500">No description</p>
+                    )}
+                    {descriptionSaved && (
+                      <p role="status" className="text-xs text-emerald-700">
+                        Description saved.
+                      </p>
+                    )}
+                  </section>
+                }
               />
               {editError ? <ErrorText>{editError}</ErrorText> : null}
               {saved ? (
@@ -522,7 +639,7 @@ function IssueDetails({
                     Delete issue
                   </Button>
                 ) : null}
-                <Button type="submit" disabled={saving}>
+                <Button type="submit" disabled={saving || descriptionSaving}>
                   {saving ? "Saving..." : "Save changes"}
                 </Button>
               </div>
