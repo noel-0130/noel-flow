@@ -144,13 +144,39 @@ export function DescriptionEditor({
     {
       label: "Undo",
       disabled: !state.canUndo,
-      display: "?",
+      display: (
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          className="size-4"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-2" />
+        </svg>
+      ),
       action: () => editor.chain().focus().undo().run(),
     },
     {
       label: "Redo",
       disabled: !state.canRedo,
-      display: "?",
+      display: (
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          className="size-4"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="m15 14 5-5-5-5m5 5H9a5 5 0 0 0 0 10h2" />
+        </svg>
+      ),
       action: () => editor.chain().focus().redo().run(),
     },
     {
@@ -184,7 +210,20 @@ export function DescriptionEditor({
     },
     {
       label: "Divider",
-      display: "?",
+      display: (
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          className="size-4"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M4 12h16" />
+        </svg>
+      ),
       action: () => editor.chain().focus().setHorizontalRule().run(),
     },
     {
@@ -207,7 +246,20 @@ export function DescriptionEditor({
     {
       label: "Bulleted list",
       active: state.bullets,
-      display: "? List",
+      display: (
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          className="size-4"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M9 6h11M9 12h11M9 18h11M4 6h.1M4 12h.1M4 18h.1" />
+        </svg>
+      ),
       action: () => editor.chain().focus().toggleBulletList().run(),
     },
     {

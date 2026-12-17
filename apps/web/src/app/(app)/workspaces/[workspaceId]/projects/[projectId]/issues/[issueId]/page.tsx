@@ -565,7 +565,19 @@ function IssueDetails({
                           onClick={startDescriptionEdit}
                           aria-label="Edit description"
                         >
-                          <span aria-hidden="true">?</span> Edit
+                          <svg
+                            aria-hidden="true"
+                            viewBox="0 0 24 24"
+                            className="size-4"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.8"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          >
+                            <path d="m14 6 4 4M4 20l4.5-1L20 7.5a1.4 1.4 0 0 0 0-2L18.5 4a1.4 1.4 0 0 0-2 0L5 15.5 4 20Z" />
+                          </svg>{" "}
+                          Edit
                         </Button>
                       )}
                     </div>
