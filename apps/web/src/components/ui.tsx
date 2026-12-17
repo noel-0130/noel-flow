@@ -14,7 +14,7 @@ export function cn(
 }
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: "primary" | "secondary" | "danger" | "ghost";
+  variant?: "primary" | "secondary" | "danger" | "danger-ghost" | "ghost";
   size?: "sm" | "md";
 };
 
@@ -25,6 +25,8 @@ const buttonVariants: Record<NonNullable<ButtonProps["variant"]>, string> = {
     "border border-zinc-300 bg-white text-zinc-800 hover:bg-zinc-50 focus-visible:outline-zinc-400",
   danger:
     "bg-red-600 text-white hover:bg-red-500 focus-visible:outline-red-600",
+  "danger-ghost":
+    "text-red-700 hover:bg-red-50 hover:text-red-800 focus-visible:outline-red-600",
   ghost:
     "text-zinc-600 hover:bg-zinc-100 focus-visible:outline-zinc-400",
 };

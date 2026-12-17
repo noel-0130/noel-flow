@@ -9,6 +9,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import {
   Button,
+  buttonClass,
   Card,
   ErrorText,
   Modal,
@@ -499,8 +500,24 @@ function IssueDetails({
     <div className="space-y-6">
       <Link
         href={projectHref}
-        className="inline-flex text-sm text-zinc-500 transition hover:text-zinc-800"
+        className={buttonClass({
+          variant: "ghost",
+          size: "sm",
+          className: "min-h-9",
+        })}
       >
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          className="size-4"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="m12 5-7 7 7 7M5 12h14" />
+        </svg>
         Back to project
       </Link>
 
@@ -553,8 +570,8 @@ function IssueDetails({
                 }}
                 members={members}
                 descriptionSlot={
-                  <section className="space-y-2" aria-label="Issue description">
-                    <div className="flex items-center justify-between gap-2">
+                  <section className="space-y-3" aria-label="Issue description">
+                    <div className="flex min-h-9 items-center justify-between gap-2">
                       <h2 className="text-sm font-medium text-zinc-800">
                         Description
                       </h2>
@@ -564,6 +581,7 @@ function IssueDetails({
                           size="sm"
                           onClick={startDescriptionEdit}
                           aria-label="Edit description"
+                          className="min-h-9"
                         >
                           <svg
                             aria-hidden="true"
@@ -597,6 +615,7 @@ function IssueDetails({
                         )}
                         <div className="flex flex-wrap gap-2">
                           <Button
+                            className="min-h-9"
                             size="sm"
                             disabled={
                               saving ||
@@ -611,7 +630,8 @@ function IssueDetails({
                           </Button>
                           <Button
                             size="sm"
-                            variant="secondary"
+                            variant="ghost"
+                            className="min-h-9"
                             disabled={descriptionSaving}
                             onClick={() => setDescriptionEdit(null)}
                           >
@@ -641,17 +661,21 @@ function IssueDetails({
                   Changes saved.
                 </p>
               ) : null}
-              <div className="flex flex-wrap justify-end gap-2">
+              <div className="flex flex-wrap items-center justify-end gap-2 border-t border-zinc-200 pt-4">
                 {canDelete ? (
                   <Button
-                    variant="danger"
-                    className="mr-auto"
+                    variant="danger-ghost"
+                    className="mr-auto min-h-10"
                     onClick={() => openDelete(selected)}
                   >
                     Delete issue
                   </Button>
                 ) : null}
-                <Button type="submit" disabled={saving || descriptionSaving}>
+                <Button
+                  type="submit"
+                  className="min-h-10"
+                  disabled={saving || descriptionSaving}
+                >
                   {saving ? "Saving..." : "Save changes"}
                 </Button>
               </div>
@@ -732,26 +756,28 @@ function IssueDetails({
                             {comment.body}
                           </p>
                           {isAuthor || canRemove ? (
-                            <div className="mt-2 flex items-center gap-3">
+                            <div className="mt-2 flex flex-wrap items-center gap-1">
                               {isAuthor ? (
-                                <button
-                                  type="button"
-                                  className="text-xs font-medium text-zinc-500 transition hover:text-zinc-900"
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="min-h-8"
                                   onClick={() => startEditComment(comment)}
                                 >
                                   Edit
-                                </button>
+                                </Button>
                               ) : null}
                               {canRemove ? (
-                                <button
-                                  type="button"
-                                  className="text-xs font-medium text-red-600 transition hover:text-red-700"
+                                <Button
+                                  variant="danger-ghost"
+                                  size="sm"
+                                  className="min-h-8"
                                   onClick={() => {
                                     void handleDeleteComment(comment);
                                   }}
                                 >
                                   Delete
-                                </button>
+                                </Button>
                               ) : null}
                             </div>
                           ) : null}

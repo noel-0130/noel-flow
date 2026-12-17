@@ -123,6 +123,8 @@
 
 - [x] Issue descriptions open in read view. The pencil opens inline editing with Save and Cancel. The toolbar adds undo, redo, underline, strikethrough, inline code, code blocks, quotes, dividers, and clear formatting.
 
+- [x] Polish the issue and description controls with grouped editor actions, consistent icon sizing, keyboard focus and active states, and wrapping controls on narrow screens.
+
 ## Important Technical Decisions
 
 - Stack baseline: Next.js + TS + Tailwind + shadcn/ui; NestJS + TS REST + Socket.IO; PostgreSQL + Prisma; Redis + BullMQ; Jest + Playwright + Sentry; pnpm + Turborepo + GitHub Actions.
