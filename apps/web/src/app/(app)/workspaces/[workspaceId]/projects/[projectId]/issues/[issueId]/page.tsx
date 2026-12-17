@@ -117,6 +117,7 @@ function IssueDetails({
         setEditDraft({
           title: issue.title,
           description: issue.description ?? "",
+          descriptionDoc: issue.descriptionDoc ?? null,
           status: issue.status,
           priority: issue.priority,
           type: issue.type,
@@ -401,7 +402,8 @@ function IssueDetails({
         selected.id,
         {
           title,
-          description: editDraft.description.trim(),
+          description: editDraft.descriptionDoc ? undefined : editDraft.description.trim(),
+          descriptionDoc: editDraft.descriptionDoc ?? undefined,
           status: editDraft.status,
           priority: editDraft.priority,
           type: editDraft.type,

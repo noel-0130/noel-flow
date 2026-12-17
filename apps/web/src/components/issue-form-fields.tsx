@@ -1,4 +1,4 @@
-import { Input, Label, Select, Textarea } from "@/components/ui";
+import { Input, Label, Select } from "@/components/ui";
 import {
   ISSUE_PRIORITIES,
   ISSUE_STATUSES,
@@ -9,14 +9,18 @@ import {
 } from "@/lib/issues";
 import type { Issue, WorkspaceMember } from "@/lib/types";
 
+import { DescriptionEditor } from "@/components/description-editor";
+
 type IssueDraft = Pick<Issue, "title" | "status" | "type" | "priority"> & {
   description: string;
+  descriptionDoc: NonNullable<Issue["descriptionDoc"]> | null;
   assigneeId: string;
 };
 
 export const emptyIssueDraft: IssueDraft = {
   title: "",
   description: "",
+  descriptionDoc: null,
   status: "BACKLOG",
   type: "TASK",
   priority: "MEDIUM",
@@ -57,14 +61,11 @@ export function IssueFormFields({
           <Label htmlFor={`${mode}-description`}>
             Description{mode === "create" && " (optional)"}
           </Label>
-          <Textarea
+          <DescriptionEditor
             id={`${mode}-description`}
-            rows={5}
-            className="resize-y"
-            maxLength={5000}
-            placeholder="Add details, steps to reproduce, or acceptance criteria"
-            value={draft.description}
-            onChange={(event) => update("description", event.target.value)}
+            text={draft.description}
+            document={draft.descriptionDoc}
+            onChange={(description, descriptionDoc) => onChange({ ...draft, description, descriptionDoc })}
           />
         </div>
       </div>

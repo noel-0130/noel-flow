@@ -72,6 +72,10 @@ test('core collaboration flow including in-app notifications', async ({ browser,
     await ownerPage.getByRole('button', { name: 'New issue' }).click();
     const createDialog = ownerPage.getByRole('dialog', { name: 'New issue' });
     await createDialog.getByLabel('Title', { exact: true }).fill('Notify assignee');
+    const description = createDialog.getByRole('textbox', { name: 'Description' });
+    await description.fill('Launch plan');
+    await createDialog.getByRole('combobox', { name: 'Paragraph style' }).selectOption('2');
+    await createDialog.getByRole('combobox', { name: 'Text alignment' }).selectOption('center');
     await createDialog.locator('#create-assignee').selectOption(member.user.id);
     await createDialog.getByRole('button', { name: 'Create issue' }).click();
     await expect(ownerPage.getByRole('main').getByRole('link', { name: /Notify assignee/ })).toBeVisible();
@@ -111,6 +115,9 @@ test('core collaboration flow including in-app notifications', async ({ browser,
     await ticketLink.click();
     await expect(ownerPage).toHaveURL(/\/issues\/[^/?]+$/);
     const ownerIssue = ownerPage.getByRole('article', { name: 'Notify assignee' });
+    await ownerPage.reload();
+    const savedHeading = ownerIssue.getByRole('textbox', { name: 'Description' }).getByRole('heading', { name: 'Launch plan', level: 2 });
+    await expect(savedHeading).toHaveCSS('text-align', 'center');
     await ownerIssue.locator('#edit-status').selectOption('IN_PROGRESS');
     await ownerIssue.getByRole('button', { name: 'Save changes' }).click();
     await expect(ownerIssue.getByRole('status')).toHaveText('Changes saved.');

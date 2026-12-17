@@ -221,6 +221,7 @@ export type IssueListQuery = {
 export type CreateIssuePayload = {
   title: string;
   description?: string;
+  descriptionDoc?: Issue["descriptionDoc"];
   status?: IssueStatus;
   priority?: IssuePriority;
   type?: IssueType;
@@ -230,6 +231,7 @@ export type CreateIssuePayload = {
 export type UpdateIssuePayload = {
   title?: string;
   description?: string;
+  descriptionDoc?: Issue["descriptionDoc"];
   status?: IssueStatus;
   priority?: IssuePriority;
   type?: IssueType;
