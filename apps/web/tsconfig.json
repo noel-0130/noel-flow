@@ -1,6 +1,7 @@
 {
   "extends": "@devflow/typescript-config/nextjs.json",
   "compilerOptions": {
+    "allowJs": true,
     "baseUrl": ".",
     "paths": {
       "@/*": ["./src/*"]
