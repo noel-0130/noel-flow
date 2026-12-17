@@ -213,6 +213,12 @@ cp .env.e2e.example .env.e2e   # set the same password in the URL
 
 `apps/web`'s `typecheck` script runs `next typegen` first, so route types exist on a clean checkout without a prior `next build`.
 
+### Publish Docker images to GitHub Container Registry
+
+1. In GitHub, open **Actions → CI → Run workflow**, select `main`, and enter the browser-facing HTTPS API origin, such as `https://api.example.com`. The web image embeds that origin at build time for REST and Socket.IO.
+2. Wait for the quality, Docker build, and integration/E2E jobs to pass. The publish job then pushes `ghcr.io/noel-0130/noel-flow-api` and `ghcr.io/noel-0130/noel-flow-web` with the full commit SHA as their tag.
+3. Copy both image references from the workflow summary after it pulls them by digest. Use those digests for deployment. A rerun with a different API origin can update the web tag for the same commit, but the recorded digests still identify the builds that passed verification.
+
 ## Verification Note (2026-12-11, updated 2026-12-12)
 
 Last verified on Node `v22.23.4` / pnpm `9.15.9`; the 2026-12-11 and 2026-12-12 re-checks ran on the sandbox default Node `v26.14.0` (outside the supported range):

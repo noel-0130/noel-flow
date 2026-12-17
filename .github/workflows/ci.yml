@@ -4,10 +4,16 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+    inputs:
+      api_url:
+        description: Browser-facing HTTPS API origin (for example https://api.example.com)
+        required: true
+        type: string
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && 'publish' || 'checks' }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 
 permissions:
   contents: read
@@ -138,3 +144,82 @@ jobs:
             playwright-report/
           if-no-files-found: ignore
           retention-days: 7
+
+  publish:
+    name: Publish Docker images
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: [quality, docker, e2e]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Prepare release inputs
+        id: release
+        env:
+          API_URL: ${{ inputs.api_url }}
+        run: |
+          node <<'NODE'
+          const { appendFileSync } = require('node:fs');
+          const { isIPv4 } = require('node:net');
+          const { API_URL, GITHUB_OUTPUT, GITHUB_REPOSITORY } = process.env;
+          const url = /\s/.test(API_URL) ? null : URL.parse(API_URL);
+          const hostname = url?.hostname.replace(/\.$/, '');
+          if (!url || url.protocol !== 'https:' || url.href !== `${url.origin}/` ||
+              hostname === 'localhost' || hostname.endsWith('.localhost') ||
+              (isIPv4(hostname) && hostname.startsWith('127.')) || hostname === '[::1]' ||
+              hostname === '0.0.0.0' || hostname === '[::]') {
+            console.error('Enter a browser-reachable HTTPS API origin such as https://api.example.com.');
+            process.exit(1);
+          }
+          appendFileSync(GITHUB_OUTPUT, `api_url=${url.origin}\nimage_prefix=ghcr.io/${GITHUB_REPOSITORY.toLowerCase()}\n`);
+          NODE
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish API image
+        id: api
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          push: true
+          tags: ${{ steps.release.outputs.image_prefix }}-api:${{ github.sha }}
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          cache-from: type=gha,scope=docker-api
+
+      - name: Publish web image
+        id: web
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          push: true
+          tags: ${{ steps.release.outputs.image_prefix }}-web:${{ github.sha }}
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          build-args: |
+            NEXT_PUBLIC_API_URL=${{ steps.release.outputs.api_url }}
+          cache-from: type=gha,scope=docker-web
+
+      - name: Verify pulls and record image digests
+        env:
+          API_IMAGE: ${{ steps.release.outputs.image_prefix }}-api@${{ steps.api.outputs.digest }}
+          WEB_IMAGE: ${{ steps.release.outputs.image_prefix }}-web@${{ steps.web.outputs.digest }}
+          RELEASE_API_URL: ${{ steps.release.outputs.api_url }}
+        run: |
+          docker pull "$API_IMAGE"
+          docker pull "$WEB_IMAGE"
+          printf '### Published images\n\n- API: `%s`\n- Web: `%s`\n- Web API origin: `%s`\n' \
+            "$API_IMAGE" "$WEB_IMAGE" "$RELEASE_API_URL" >> "$GITHUB_STEP_SUMMARY"

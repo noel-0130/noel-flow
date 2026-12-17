@@ -152,4 +152,5 @@
 
 ## Next Recommended Task
 
-- Plan the remaining Phase 11 registry publishing/CD automation and Phase 12 production deployment. Docker image builds already run in CI, and the local Compose stack was verified on the laptop on 2026-12-15. Live Sentry verification remains pending (`SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_DSN`, plus `SENTRY_AUTH_TOKEN`/`SENTRY_ORG`/`SENTRY_PROJECT` for source maps).
+- Phase 11 adds a manual GHCR publish run on `main`, gated by all CI jobs. It requires a browser-facing HTTPS API origin, tags both images with the commit SHA, and verifies and records their digests. Live publishing verification is pending until the workflow lands on `main`.
+- Choose a Phase 12 hosting target and API origin, then verify a publish run and plan production deployment. Live Sentry verification remains pending (`SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_DSN`, plus `SENTRY_AUTH_TOKEN`/`SENTRY_ORG`/`SENTRY_PROJECT` for source maps).
