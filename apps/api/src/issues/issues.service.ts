@@ -11,6 +11,8 @@ import {
   NotificationType,
   Prisma,
 } from "@prisma/client";
+import { isDeepStrictEqual } from "node:util";
+import { readDescriptionDoc } from "./description-document";
 import { ActivityChange } from "../activity/activity.types";
 import { ActivityService } from "../activity/activity.service";
 import { NotificationsService } from "../notifications/notifications.service";
@@ -46,6 +48,8 @@ export class IssuesService {
       await this.assertAssigneeIsMember(workspaceId, dto.assigneeId);
     }
 
+    const descriptionFields = dto.descriptionDoc ? readDescriptionDoc(dto.descriptionDoc) : { description: dto.description?.trim() || null };
+
     const { issue, activity, notifications } = await this.prisma.$transaction(async (tx) => {
       const project = await tx.project.update({
         where: { id: projectId },
@@ -58,7 +62,7 @@ export class IssuesService {
           projectId,
           number: project.issueCounter,
           title: dto.title.trim(),
-          description: dto.description?.trim() || null,
+          ...descriptionFields,
           status: dto.status ?? IssueStatus.BACKLOG,
           priority: dto.priority ?? IssuePriority.MEDIUM,
           type: dto.type ?? IssueType.TASK,
@@ -177,10 +181,17 @@ export class IssuesService {
         changes.push({ field: "title", from: issue.title, to: title });
       }
     }
-    if (dto.description !== undefined) {
-      const description = dto.description.trim() || null;
-      data.description = description;
-      if (description !== issue.description) {
+    if (dto.descriptionDoc) {
+      const formatted = readDescriptionDoc(dto.descriptionDoc);
+      Object.assign(data, formatted);
+      if (!isDeepStrictEqual(formatted.descriptionDoc, issue.descriptionDoc)) {
+        changes.push({ field: "description" });
+      }
+    } else if (dto.description !== undefined || dto.descriptionDoc === null) {
+      const description = dto.description?.trim() || null;
+      if (description !== issue.description || (dto.descriptionDoc === null && issue.descriptionDoc)) {
+        data.description = description;
+        data.descriptionDoc = Prisma.DbNull;
         changes.push({ field: "description" });
       }
     }

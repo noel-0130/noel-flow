@@ -119,7 +119,11 @@
 - [ ] Phase 12: Production deployment.
 
 - [x] Issue detail pages and compact previews. List, Kanban, and notifications open a dedicated issue URL with edit controls, comments, and activity. Desktop hover and keyboard focus reveal a compact preview. Previously shared issue links redirect to the detail page.
-- [ ] Add a rich-text issue description editor with headings, font and size options, bold, italic, lists, and alignment. Preserve existing plain-text descriptions.
+- [x] Add a rich-text issue description editor with headings, font and size options, bold, italic, lists, and alignment. Issue create and update accept an optional validated `descriptionDoc` JSON document and return it with a derived plain-text `description`. Existing plain-text descriptions remain editable. Migration `20261217140000_issue_description_document` adds a nullable PostgreSQL JSONB column, verified on an isolated test database.
+
+- [x] Issue descriptions open in read view. The pencil opens inline editing with Save and Cancel. The toolbar adds undo, redo, underline, strikethrough, inline code, code blocks, quotes, dividers, and clear formatting.
+
+- [x] Polish the issue and description controls with grouped editor actions, consistent icon sizing, keyboard focus and active states, and wrapping controls on narrow screens.
 
 ## Important Technical Decisions
 

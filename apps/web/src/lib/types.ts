@@ -82,6 +82,7 @@ export type Issue = {
   number: number;
   title: string;
   description: string | null;
+  descriptionDoc?: import("@tiptap/core").JSONContent | null;
   status: IssueStatus;
   priority: IssuePriority;
   type: IssueType;

@@ -46,3 +46,17 @@ body {
 @media (max-width: 40rem) {
   .app-container { padding-inline: 1rem; }
 }
+
+.issue-description { overflow-wrap: anywhere; white-space: pre-wrap; }
+.issue-description h1 { font-size: 1.5em; font-weight: 700; }
+.issue-description h2 { font-size: 1.25em; font-weight: 650; }
+.issue-description h3 { font-size: 1.1em; font-weight: 600; }
+.issue-description ul { list-style: disc; padding-inline-start: 1.5rem; }
+.issue-description ol { list-style: decimal; padding-inline-start: 1.5rem; }
+.issue-description > * + * { margin-block-start: 0.35em; }
+
+.issue-description blockquote { border-inline-start: 3px solid var(--color-indigo-200); padding-inline-start: 0.75rem; }
+.issue-description code { border-radius: 0.25rem; background: var(--color-zinc-100); padding: 0.1em 0.25em; }
+.issue-description pre { border-radius: 0.5rem; background: var(--color-zinc-100); padding: 0.75rem; }
+.issue-description pre code { padding: 0; }
+.issue-description hr { color: var(--color-zinc-300); margin-block: 0.75rem; }

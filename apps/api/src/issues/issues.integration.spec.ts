@@ -66,6 +66,34 @@ describe("Issues (integration)", () => {
     return response.body.items as ActivityItem[];
   }
 
+  it("persists formatted descriptions, keeps plain-text compatibility, and rejects unsupported formatting", async () => {
+    const descriptionDoc = {
+      type: "doc",
+      content: [{
+        type: "heading", attrs: { level: 2, textAlign: "center" },
+        content: [{ type: "text", text: "Launch plan", marks: [
+          { type: "bold" },
+          { type: "italic" },
+          { type: "textStyle", attrs: { fontFamily: "Georgia", fontSize: "18px" } },
+        ] }],
+      }],
+    };
+    const headers = auth(fixture.owner.accessToken);
+    const created = await request(app.getHttpServer()).post(issuesPath()).set(headers)
+      .send({ title: "Rich issue", descriptionDoc }).expect(201);
+    const issueUrl = issuesPath() + "/" + (created.body.id as string);
+    const reloaded = await request(app.getHttpServer()).get(issueUrl).set(headers).expect(200);
+    expect(reloaded.body).toMatchObject({ description: "Launch plan", descriptionDoc });
+
+    await request(app.getHttpServer()).patch(issueUrl).set(headers).send({
+      descriptionDoc: { type: "doc", content: [{ type: "image", attrs: { src: "/unapproved" } }] },
+    }).expect(400);
+
+    const plain = await request(app.getHttpServer()).patch(issueUrl).set(headers)
+      .send({ description: "Edited as plain text" }).expect(200);
+    expect(plain.body).toMatchObject({ description: "Edited as plain text", descriptionDoc: null });
+  });
+
   it("creates issues with sequential numbers, defaults, and reporter", async () => {
     const first = await createIssue(
       app,

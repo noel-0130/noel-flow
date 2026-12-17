@@ -338,7 +338,8 @@ export default function ProjectIssuesPage() {
     try {
       await issuesApi.create(workspaceId, projectId, {
         title,
-        description: createDraft.description.trim() || undefined,
+        description: createDraft.descriptionDoc ? undefined : createDraft.description.trim() || undefined,
+        descriptionDoc: createDraft.descriptionDoc ?? undefined,
         status: createDraft.status,
         priority: createDraft.priority,
         type: createDraft.type,

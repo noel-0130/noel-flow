@@ -72,6 +72,10 @@ test('core collaboration flow including in-app notifications', async ({ browser,
     await ownerPage.getByRole('button', { name: 'New issue' }).click();
     const createDialog = ownerPage.getByRole('dialog', { name: 'New issue' });
     await createDialog.getByLabel('Title', { exact: true }).fill('Notify assignee');
+    const description = createDialog.getByRole('textbox', { name: 'Description' });
+    await description.fill('Launch plan');
+    await createDialog.getByRole('combobox', { name: 'Paragraph style' }).selectOption('2');
+    await createDialog.getByRole('combobox', { name: 'Text alignment' }).selectOption('center');
     await createDialog.locator('#create-assignee').selectOption(member.user.id);
     await createDialog.getByRole('button', { name: 'Create issue' }).click();
     await expect(ownerPage.getByRole('main').getByRole('link', { name: /Notify assignee/ })).toBeVisible();
@@ -111,6 +115,24 @@ test('core collaboration flow including in-app notifications', async ({ browser,
     await ticketLink.click();
     await expect(ownerPage).toHaveURL(/\/issues\/[^/?]+$/);
     const ownerIssue = ownerPage.getByRole('article', { name: 'Notify assignee' });
+    await ownerPage.reload();
+    const descriptionSection = ownerIssue.getByRole('region', { name: 'Issue description' });
+    const descriptionEditor = descriptionSection.getByRole('textbox', { name: 'Description' });
+    await expect(descriptionEditor).toBeHidden();
+    await expect(descriptionSection.getByRole('heading', { name: 'Launch plan', level: 2 })).toHaveCSS('text-align', 'center');
+    await descriptionSection.getByRole('button', { name: 'Edit description' }).click();
+    await descriptionEditor.fill('Discard this draft');
+    await descriptionSection.getByRole('button', { name: 'Cancel' }).click();
+    await expect(descriptionEditor).toBeHidden();
+    await expect(descriptionSection.getByText('Launch plan', { exact: true })).toBeVisible();
+
+    await descriptionSection.getByRole('button', { name: 'Edit description' }).click();
+    await descriptionEditor.fill('Review checklist');
+    await descriptionSection.getByRole('button', { name: 'Quote' }).click();
+    await descriptionSection.getByRole('button', { name: 'Save description' }).click();
+    await expect(descriptionEditor).toBeHidden();
+    await ownerPage.reload();
+    await expect(descriptionSection.locator('blockquote')).toContainText('Review checklist');
     await ownerIssue.locator('#edit-status').selectOption('IN_PROGRESS');
     await ownerIssue.getByRole('button', { name: 'Save changes' }).click();
     await expect(ownerIssue.getByRole('status')).toHaveText('Changes saved.');

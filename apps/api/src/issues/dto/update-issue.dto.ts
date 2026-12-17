@@ -2,6 +2,7 @@ import { IssuePriority, IssueStatus, IssueType } from '@prisma/client';
 import {
   IsEnum,
   IsOptional,
+  IsObject,
   IsString,
   MaxLength,
   MinLength,
@@ -18,6 +19,10 @@ export class UpdateIssueDto {
   @IsString()
   @MaxLength(5000)
   description?: string;
+
+  @IsOptional()
+  @IsObject()
+  descriptionDoc?: Record<string, unknown> | null;
 
   @IsOptional()
   @IsEnum(IssueStatus)
