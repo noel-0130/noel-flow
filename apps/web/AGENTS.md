@@ -15,3 +15,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## DevFlow frontend
+
+- Own the UI, routing, and client state in Next.js. Use the App Router and TypeScript, keep components focused and reusable, and put business rules in the backend.
+- Use Tailwind and existing shadcn/ui primitives where appropriate. Cover loading, success, empty, and error states. Check accessibility and responsive behavior for core interactions.
+- Call the NestJS REST API through typed contracts and client helpers where available. Use the Socket.IO client for live updates.
+- Read the [frontend guide](../../.opencode/skills/frontend-development/SKILL.md) for UI work or the [realtime guide](../../.opencode/skills/realtime-development/SKILL.md) for live updates.

@@ -126,6 +126,7 @@
 - Sentry: `@sentry/node` initialized first in the API (`src/instrument.ts`) with a global exception filter that reports only 5xx failures and a flush-on-shutdown handler; `@sentry/nextjs` uses `src/instrumentation.ts`, `src/instrumentation-client.ts`, `sentry.server.config.ts`, `sentry.edge.config.ts`, and `withSentryConfig`. Default trace sampling is 20%; reporting stays disabled without a DSN, and source map upload/release creation require `SENTRY_AUTH_TOKEN`.
 - Official commit format: `<type>(<module>): <short description>`; no ticket IDs; no auto-commits.
 - AI workflow requires inspect -> plan -> explicit approval -> implement -> verify -> diff review -> commit approval.
+- The [root agent instructions](../../AGENTS.md) route agents to scoped web and API instructions, shared guides in [docs/agents](../agents/), and task-specific skills in `.opencode/skills/`.
 - Prisma pinned to stable v6 in `apps/api`; migrations must be reviewed/approved before applying. Applied migrations via `migrate diff` + `migrate deploy` (no shadow DB required on managed Postgres).
 
 ## Known Limitations
