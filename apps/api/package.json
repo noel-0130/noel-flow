@@ -14,7 +14,8 @@
     "postinstall": "prisma generate",
     "prisma:generate": "prisma generate",
     "prisma:validate": "prisma validate",
-    "seed:demo": "node prisma/seed-demo.cjs --local-demo"
+    "seed:demo": "node prisma/seed-demo.cjs --local-demo",
+    "seed:demo:neon": "node prisma/seed-demo.cjs --neon-demo"
   },
   "dependencies": {
     "@nestjs/common": "^11.1.0",

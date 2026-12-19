@@ -102,6 +102,8 @@
 
 - [x] Phase 13.5 (2026-12-16) redesigned login and registration with a shared responsive layout, the workspace logo, persistent registration password guidance and accessible error alerts. Chrome checks with mocked API responses at 375×667 and 1440×900 covered switching pages, error recovery, successful submission and the redirect to workspaces for both flows. Web lint, typecheck, webpack production build and 106 Jest tests passed.
 
+- [x] Seed the live Neon demo database (2026-12-17) with the opt-in `seed:demo:neon` command. Verified that the existing owner's **DevFlow Demo Studio** workspace has five projects, 150 issues, 300 comments, 570 activity entries, and 705 notifications (174 unread for the owner at seed time).
+
 ## Pending Tasks (planned roadmap)
 
 - [x] Fix notification ticket navigation (2026-12-15): notification links now carry `?issue=<id>`, and the project page fetches that ticket through the existing scoped issue endpoint and opens its form with comments/activity independently of list pagination or filters. Added loading, unavailable-ticket error/retry, cancellation of stale requests, same-project ticket switching, and query cleanup on close/save/delete while preserving unrelated parameters. Regression tests reproduced the original missing ticket link/modal before the fix. Verified targeted ESLint, typecheck, all 99 web Jest tests (14 suites), Docker webpack production build/restart, and HTTP 200 for a seeded ticket URL. Browser end-to-end clicking was not executed.

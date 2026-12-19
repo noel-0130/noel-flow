@@ -146,6 +146,16 @@ The seed accepts only a `devflow` database on `db`, `localhost`, or `127.0.0.1`.
 
 The entire seed is transactional and serialized per owner. Rerunning it skips the existing demo workspace without resetting edits, adding duplicates, or deleting existing data. Demo teammate accounts use `example.com` addresses and a randomly generated password that is not exposed; sign in with your existing owner account to explore the workspace. Refresh the app after seeding because direct database writes do not emit Socket.IO events.
 
+### Neon demo data
+
+Register the demo owner in the deployed app. Set `DATABASE_URL` to the direct Neon connection URL with `sslmode=require`, and set `SEED_OWNER_EMAIL` to the account's email. Run `pnpm --filter @devflow/api seed:demo:neon` from the repository root. For a one-time run with a gitignored `.env.neon-demo` file in the root instead of shell variables, run:
+
+```bash
+node --env-file=.env.neon-demo apps/api/prisma/seed-demo.cjs --neon-demo
+```
+
+The Neon command requires a Neon database with TLS and uses the same transactional, repeatable seed as the local command. Refresh the deployed app after the command prints the workspace and record counts.
+
 ### Cloud Shell and remote IDE previews
 
 In a cloud IDE, `localhost` in the browser is **not** the remote VM, so the app must use the forwarded preview URLs. Google Cloud Shell exposes a port as `https://<port>-<hostname>.<region>.cloudshell.dev` (hostname from `hostname`, region from the instance zone). Preview **both** ports (Web Preview → Change port → 3000 and 3001), then rebuild with the public URLs:

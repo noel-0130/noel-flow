@@ -1,7 +1,5 @@
-// Explicit local demo seed. Never runs during application startup.
+// Explicit DevFlow demo seed. Never runs during application startup.
 const { createHash, randomBytes } = require('node:crypto');
-const { PrismaClient } = require('@prisma/client');
-const bcrypt = require('bcrypt');
 
 const projects = [
   ['WEB', 'Customer Portal', 'Responsive customer dashboard and account management'],
@@ -32,15 +30,30 @@ const feedback = {
 
 async function main() {
   const ownerEmail = process.env.SEED_OWNER_EMAIL?.trim().toLowerCase();
-  const target = new URL(process.env.DATABASE_URL || '');
-  if (process.argv[2] !== '--local-demo' ||
-      !['db', 'localhost', '127.0.0.1'].includes(target.hostname) ||
-      target.pathname !== '/devflow') {
+  const mode = process.argv[2];
+  const isNeon = mode === '--neon-demo';
+  if (mode !== '--local-demo' && !isNeon) {
+    throw new Error('Choose --local-demo or --neon-demo explicitly.');
+  }
+  const databaseUrl = process.env.DATABASE_URL;
+  if (!databaseUrl) throw new Error('Set DATABASE_URL before running the seed.');
+
+  const target = new URL(databaseUrl);
+  if (isNeon) {
+    if (!['postgres:', 'postgresql:'].includes(target.protocol) ||
+        !target.hostname.endsWith('.neon.tech') ||
+        !['require', 'verify-ca', 'verify-full'].includes(target.searchParams.get('sslmode'))) {
+      throw new Error('Use --neon-demo with a Neon PostgreSQL URL that requires TLS.');
+    }
+  } else if (!['db', 'localhost', '127.0.0.1'].includes(target.hostname) ||
+             target.pathname !== '/devflow') {
     throw new Error('Use --local-demo against the local devflow database only.');
   }
   if (!ownerEmail) throw new Error('Set SEED_OWNER_EMAIL to an existing app account.');
 
-  const prisma = new PrismaClient();
+  const { PrismaClient } = require('@prisma/client');
+  const bcrypt = require('bcrypt');
+  const prisma = new PrismaClient({ datasourceUrl: databaseUrl });
   try {
     const owner = await prisma.user.findUnique({ where: { email: ownerEmail } });
     if (!owner) throw new Error('Owner account not found. Register in the app first.');
@@ -130,7 +143,7 @@ async function main() {
         }
       }
       return 'Created demo workspace.';
-    }, { maxWait: 10000, timeout: 60000 });
+    }, { maxWait: 10000, timeout: isNeon ? 600000 : 60000 });
     console.log(result);
     console.log(JSON.stringify({
       workspaceId,
